@@ -66,6 +66,12 @@ python3 build/package_skill.py skills/mtg dist/mtg-skill-dev-en.zip
 
 Push a `v*` tag; `.github/workflows/release.yml` builds and publishes the zip.
 
+Release assets are named `mtg-skill-<version>-<languages>.zip`, with the language
+codes at the end, for example `mtg-skill-v0.1.0-en.zip`. Tag pushes build English
+only. To add another language build to an existing release, run the workflow
+manually with `languages` set (for example `en,de`) and `tag` set to that release.
+That attaches `mtg-skill-v0.1.0-en-de.zip` next to the English zip.
+
 ## Data and licensing
 
 Card data comes from MTGJSON. Magic: The Gathering card text and names are
