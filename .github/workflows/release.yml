@@ -1,0 +1,109 @@
+name: Build and release skill
+
+# - Push a tag like v0.1.0 to build and publish a GitHub release.
+# - Run manually (Actions > Build and release skill > Run workflow) to build with
+#   other languages or to publish a release for an existing tag.
+# - Pull requests that touch the build or the skill run a dry build and upload
+#   the zip as a workflow artifact, without publishing anything.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "build/**"
+      - "skills/**"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: "Comma separated language codes to keep (e.g. en or en,de,ja)"
+        default: "en"
+        required: true
+      tag:
+        description: "Existing tag to publish a release for (leave empty for a build-only run)"
+        default: ""
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -v
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      LANGUAGES: ${{ inputs.languages || 'en' }}
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download MTGJSON and build trimmed database
+        run: python build/build_db.py --languages "$LANGUAGES" --out skills/mtg/data/mtg.sqlite | tee build-report.txt
+
+      - name: Smoke test the built database
+        run: |
+          python skills/mtg/scripts/mtg.py info
+          python skills/mtg/scripts/mtg.py card "Lightning Bolt"
+          python skills/mtg/scripts/mtg.py search --commander --identity '<=WU' --limit 5
+
+      - name: Package skill
+        id: package
+        run: |
+          lang_slug="$(echo "$LANGUAGES" | tr -d ' ' | tr ',' '-')"
+          version="${TAG:-dev-${GITHUB_SHA::7}}"
+          zip="dist/mtg-skill-${version}-${lang_slug}.zip"
+          python build/package_skill.py skills/mtg "$zip"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Skill build"
+            echo
+            echo '```'
+            cat build-report.txt
+            echo "Zip size: $(du -h "$zip" | cut -f1) ($(stat -c %s "$zip") bytes) -> $zip"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mtg-skill
+          path: ${{ steps.package.outputs.zip }}
+          retention-days: 14
+
+      - name: Publish GitHub release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ steps.package.outputs.zip }}
+        run: |
+          notes="Claude skill for Magic: The Gathering with bundled MTGJSON data (languages: $LANGUAGES).
+
+          Upload the zip in Claude under Settings > Capabilities > Skills.
+
+          \`\`\`
+          $(cat build-report.txt)
+          \`\`\`"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --title "$TAG" --notes "$notes"
+          fi

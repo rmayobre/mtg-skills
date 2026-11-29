@@ -1,0 +1,688 @@
+#!/usr/bin/env python3
+"""Query the bundled Magic: The Gathering card database (built from MTGJSON).
+
+Standard library only. Run `python3 mtg.py --help` or `python3 mtg.py <command> --help`.
+
+Commands:
+  card NAME            Oracle text, types, legalities (add --rulings, --printings)
+  search [filters]     Find cards by name/text/type/colors/mana value/format/...
+  printings NAME       Every printing of a card (set, number, rarity, artist)
+  rulings NAME         Official rulings for a card
+  set CODE             Set details and its card list
+  sets [--query Q]     List sets
+  deck FILE            Check a decklist: counts, legality, color identity, curve
+  sql QUERY            Run a read-only SQL query (see references/schema.md)
+  info                 Database build info (MTGJSON version, languages)
+
+Add --json to any command for machine-readable output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import difflib
+import json
+import os
+import re
+import sqlite3
+import sys
+from collections import Counter
+from pathlib import Path
+
+DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "mtg.sqlite"
+
+COLOR_ORDER = "WUBRG"
+COLOR_WORDS = {
+    "white": "W", "blue": "U", "black": "B", "red": "R", "green": "G",
+    "colorless": "C", "c": "C",
+}
+
+# Formats where a deck is a 100-card singleton with a commander.
+COMMANDER_FORMATS = {"commander", "oathbreaker", "brawl", "standardbrawl", "duel", "paupercommander", "predh"}
+SINGLETON_FORMATS = COMMANDER_FORMATS
+DECK_SIZE = {"commander": 100, "duel": 100, "paupercommander": 100, "predh": 100,
+             "brawl": 100, "standardbrawl": 60, "oathbreaker": 60}
+UNLIMITED_COPIES = (
+    "A deck can have any number of cards named",
+    "A deck can have up to",
+)
+BASIC_LANDS = {"Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes",
+               "Snow-Covered Plains", "Snow-Covered Island", "Snow-Covered Swamp",
+               "Snow-Covered Mountain", "Snow-Covered Forest", "Snow-Covered Wastes"}
+
+
+class UsageError(Exception):
+    pass
+
+
+# --------------------------------------------------------------------------- db
+
+def connect(path: str | None) -> sqlite3.Connection:
+    db_path = Path(path or os.environ.get("MTG_DB") or DEFAULT_DB)
+    if not db_path.exists():
+        raise UsageError(
+            f"Database not found at {db_path}. Build it with build/build_db.py "
+            "or download a release that includes data/mtg.sqlite."
+        )
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def rows_to_dicts(rows) -> list[dict]:
+    return [dict(r) for r in rows]
+
+
+def resolve_name(conn: sqlite3.Connection, query: str) -> str:
+    """Find the canonical card name for a user-typed name. Raises UsageError if none."""
+    q = query.strip()
+    for sql in (
+        "SELECT name FROM cards WHERE name = ? LIMIT 1",
+        "SELECT name FROM cards WHERE name = ? COLLATE NOCASE LIMIT 1",
+        "SELECT name FROM cards WHERE face_name = ? COLLATE NOCASE LIMIT 1",
+        "SELECT name FROM foreign_names WHERE foreign_name = ? COLLATE NOCASE LIMIT 1",
+    ):
+        row = conn.execute(sql, (q,)).fetchone()
+        if row:
+            return row["name"]
+
+    like = conn.execute(
+        "SELECT DISTINCT name FROM cards WHERE name LIKE ? ORDER BY length(name) LIMIT 10",
+        (f"%{q}%",),
+    ).fetchall()
+    if len(like) == 1:
+        return like[0]["name"]
+
+    all_names = [r["name"] for r in conn.execute("SELECT DISTINCT name FROM cards")]
+    close = difflib.get_close_matches(q, all_names, n=5, cutoff=0.75)
+    lowered = {n.lower(): n for n in all_names}
+    close_ci = difflib.get_close_matches(q.lower(), list(lowered), n=5, cutoff=0.75)
+    if close_ci and (not like) and len(close_ci) == 1:
+        return lowered[close_ci[0]]
+    suggestions = [r["name"] for r in like] or close or [lowered[c] for c in close_ci]
+    if suggestions:
+        raise UsageError(f"No exact match for {query!r}. Did you mean: " + "; ".join(suggestions))
+    raise UsageError(f"No card found matching {query!r}")
+
+
+def card_faces(conn, name: str) -> list[dict]:
+    return rows_to_dicts(conn.execute(
+        "SELECT * FROM cards WHERE name = ? ORDER BY side, id", (name,)
+    ))
+
+
+def legalities(conn, name: str) -> dict:
+    return {r["format"]: r["status"] for r in conn.execute(
+        "SELECT format, status FROM legalities WHERE name = ? ORDER BY format", (name,)
+    )}
+
+
+def rulings(conn, name: str) -> list[dict]:
+    return rows_to_dicts(conn.execute(
+        "SELECT date, text FROM rulings WHERE name = ? ORDER BY date, rowid", (name,)
+    ))
+
+
+def printings(conn, name: str) -> list[dict]:
+    return rows_to_dicts(conn.execute(
+        """SELECT p.set_code, s.name AS set_name, s.release_date, p.number, p.rarity,
+                  p.artist, p.language, p.finishes, p.is_promo, p.scryfall_id,
+                  group_concat(p.face_name, ' // ') AS faces
+           FROM printings p LEFT JOIN sets s ON s.code = p.set_code
+           WHERE p.name = ?
+           GROUP BY p.set_code, p.number, p.language
+           ORDER BY s.release_date, p.set_code, p.number""",
+        (name,),
+    ))
+
+
+def card_record(conn, name: str, with_rulings=False, with_printings=False) -> dict:
+    faces = card_faces(conn, name)
+    rec = {"name": name, "faces": faces, "legalities": legalities(conn, name)}
+    sets = conn.execute(
+        "SELECT DISTINCT set_code FROM printings WHERE name = ?", (name,)
+    ).fetchall()
+    rec["printing_sets"] = [r["set_code"] for r in sets]
+    if with_rulings:
+        rec["rulings"] = rulings(conn, name)
+    if with_printings:
+        rec["printings"] = printings(conn, name)
+    return rec
+
+
+# ----------------------------------------------------------------------- format
+
+def format_face(f: dict) -> list[str]:
+    title = f["face_name"] or f["name"]
+    head = title + (f"  {f['mana_cost']}" if f["mana_cost"] else "")
+    lines = [head, f["type_line"] or ""]
+    if f["text"]:
+        lines.append(f["text"])
+    stats = []
+    if f["power"] is not None or f["toughness"] is not None:
+        stats.append(f"{f['power']}/{f['toughness']}")
+    if f["loyalty"]:
+        stats.append(f"Loyalty {f['loyalty']}")
+    if f["defense"]:
+        stats.append(f"Defense {f['defense']}")
+    if stats:
+        lines.append(" ".join(stats))
+    return lines
+
+
+def format_card(rec: dict) -> str:
+    faces = rec["faces"]
+    out = []
+    for i, f in enumerate(faces):
+        if i:
+            out.append("----")
+        out.extend(format_face(f))
+    first = faces[0]
+    mv = first["mana_value"]
+    mv = int(mv) if mv is not None and float(mv).is_integer() else mv
+    meta = [f"Mana value: {mv}", f"Color identity: {first['color_identity'] or 'C'}"]
+    if first["layout"] and first["layout"] != "normal":
+        meta.append(f"Layout: {first['layout']}")
+    if first["keywords"]:
+        meta.append(f"Keywords: {first['keywords']}")
+    if first["is_reserved"]:
+        meta.append("Reserved List")
+    if first["can_be_commander"]:
+        meta.append("Can be your commander")
+    if first["edhrec_rank"]:
+        meta.append(f"EDHREC rank: {first['edhrec_rank']}")
+    out.append("")
+    out.append(" | ".join(meta))
+    legal = rec["legalities"]
+    if legal:
+        groups: dict[str, list[str]] = {}
+        for fmt, status in legal.items():
+            groups.setdefault(status, []).append(fmt)
+        for status in ("Legal", "Restricted", "Banned"):
+            if status in groups:
+                out.append(f"{status}: {', '.join(groups[status])}")
+    else:
+        out.append("Not legal in any format")
+    sets = rec.get("printing_sets") or []
+    out.append(f"Printed in {len(sets)} set(s)" + (f": {', '.join(sets[:15])}" + (" ..." if len(sets) > 15 else "") if sets else ""))
+    if "rulings" in rec:
+        out.append("")
+        out.append(f"Rulings ({len(rec['rulings'])}):")
+        out.extend(f"  {r['date']}: {r['text']}" for r in rec["rulings"])
+    if "printings" in rec:
+        out.append("")
+        out.append(format_printings(rec["printings"]))
+    return "\n".join(out)
+
+
+def format_printings(rows: list[dict]) -> str:
+    lines = [f"Printings ({len(rows)}):"]
+    for p in rows:
+        promo = " promo" if p["is_promo"] else ""
+        lines.append(
+            f"  {p['release_date'] or '?':10}  {p['set_code']:6} #{p['number'] or '?':<6} "
+            f"{p['rarity'] or '':9} {p['set_name'] or ''} — {p['artist'] or 'unknown artist'}"
+            f" [{p['finishes'] or ''}]{promo}"
+        )
+    return "\n".join(lines)
+
+
+def summary_line(r: dict) -> str:
+    mv = r["mana_value"]
+    mv = int(mv) if mv is not None and float(mv).is_integer() else mv
+    pt = f" {r['power']}/{r['toughness']}" if r.get("power") is not None else ""
+    return f"{r['name']}  {r['mana_cost'] or ''}  (MV {mv})  — {r['type_line']}{pt}"
+
+
+def emit(args, data, text: str) -> None:
+    if args.json:
+        print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+    else:
+        print(text)
+
+
+# --------------------------------------------------------------------- commands
+
+def parse_colors(raw: str) -> set[str]:
+    raw = raw.strip()
+    if raw.lower() in COLOR_WORDS:
+        return {COLOR_WORDS[raw.lower()]} - {"C"}
+    letters = {ch.upper() for ch in raw if ch.upper() in COLOR_ORDER + "C"}
+    if not letters and raw:
+        raise UsageError(f"Unrecognized colors {raw!r}; use letters from WUBRG or C")
+    return letters - {"C"}
+
+
+def color_clause(column: str, raw: str, params: list) -> str:
+    """Scryfall-like color matching.
+
+    'UR'  -> exactly U and R      '>=UR' -> includes at least U and R
+    '<=UR'-> only U and/or R (subset, includes colorless)   'C' -> colorless
+    """
+    op = "="
+    for prefix in (">=", "<=", "=", ">", "<"):
+        if raw.startswith(prefix):
+            op, raw = prefix, raw[len(prefix):]
+            break
+    wanted = parse_colors(raw)
+    clauses = []
+    expr = f"coalesce({column}, '')"
+    if op in ("=",):
+        for c in COLOR_ORDER:
+            clauses.append(f"instr({expr}, '{c}') {'>' if c in wanted else '='} 0")
+    elif op in (">=", ">"):
+        clauses += [f"instr({expr}, '{c}') > 0" for c in wanted]
+        if op == ">":
+            clauses.append(f"length({expr}) > {len(wanted)}")
+    elif op in ("<=", "<"):
+        clauses += [f"instr({expr}, '{c}') = 0" for c in COLOR_ORDER if c not in wanted]
+        if op == "<":
+            clauses.append(f"length({expr}) < {len(wanted)}")
+    return "(" + " AND ".join(clauses or ["1"]) + ")"
+
+
+def numeric_clause(column: str, raw: str, params: list) -> str:
+    m = re.fullmatch(r"\s*(>=|<=|!=|=|>|<)?\s*(\d+(?:\.\d+)?)\s*", raw)
+    if not m:
+        raise UsageError(f"Expected a number with optional comparison (e.g. '<=3'), got {raw!r}")
+    op = m.group(1) or "="
+    params.append(float(m.group(2)))
+    return f"CAST({column} AS REAL) {op} ?"
+
+
+def cmd_card(conn, args):
+    name = resolve_name(conn, " ".join(args.name))
+    rec = card_record(conn, name, args.rulings, args.printings)
+    emit(args, rec, format_card(rec))
+
+
+def cmd_search(conn, args):
+    where, params = [], []
+    for term in args.name or []:
+        where.append("(c.name LIKE ? OR c.face_name LIKE ?)")
+        params += [f"%{term}%"] * 2
+    for term in args.text or []:
+        where.append("c.text LIKE ?")
+        params.append(f"%{term}%")
+    for term in args.type or []:
+        neg = term.startswith("-")
+        term = term.lstrip("-")
+        where.append(f"c.type_line {'NOT ' if neg else ''}LIKE ?")
+        params.append(f"%{term}%")
+    for term in args.keyword or []:
+        where.append("(',' || coalesce(c.keywords,'') || ',') LIKE ?")
+        params.append(f"%,{term},%")
+    if args.colors:
+        where.append(color_clause("c.colors", args.colors, params))
+    if args.identity:
+        where.append(color_clause("c.color_identity", args.identity, params))
+    if args.mv:
+        where.append(numeric_clause("c.mana_value", args.mv, params))
+    if args.power:
+        where.append(numeric_clause("c.power", args.power, params))
+    if args.toughness:
+        where.append(numeric_clause("c.toughness", args.toughness, params))
+    if args.format:
+        status = "Restricted" if args.restricted else "Legal"
+        where.append(
+            "EXISTS (SELECT 1 FROM legalities l WHERE l.name = c.name AND l.format = ? "
+            "AND l.status IN ('Legal', ?))"
+        )
+        params += [args.format.lower(), status]
+    if args.rarity:
+        where.append("EXISTS (SELECT 1 FROM printings p WHERE p.name = c.name AND p.rarity = ?)")
+        params.append(args.rarity.lower())
+    if args.set:
+        where.append("EXISTS (SELECT 1 FROM printings p WHERE p.name = c.name AND p.set_code = ? COLLATE NOCASE)")
+        params.append(args.set)
+    if args.commander:
+        where.append("c.can_be_commander = 1")
+    if not args.include_funny:
+        where.append("c.is_funny = 0")
+
+    order = {
+        "name": "c.name",
+        "mv": "c.mana_value, c.name",
+        "edhrec": "c.edhrec_rank IS NULL, c.edhrec_rank, c.name",
+        "power": "CAST(c.power AS REAL) DESC, c.name",
+    }[args.order]
+    sql = (
+        "SELECT c.name, c.face_name, c.mana_cost, c.mana_value, c.type_line, c.text, "
+        "c.power, c.toughness, c.colors, c.color_identity, c.edhrec_rank "
+        "FROM cards c " + ("WHERE " + " AND ".join(where) if where else "") +
+        f" GROUP BY c.name ORDER BY {order} LIMIT ?"
+    )
+    params.append(args.limit)
+    rows = rows_to_dicts(conn.execute(sql, params))
+    if args.json:
+        emit(args, rows, "")
+        return
+    if not rows:
+        print("No cards matched.")
+        return
+    for r in rows:
+        print(summary_line(r))
+        if args.show_text and r["text"]:
+            print("    " + r["text"].replace("\n", "\n    "))
+    if len(rows) == args.limit:
+        print(f"(showing first {args.limit}; raise --limit for more)")
+
+
+def cmd_printings(conn, args):
+    name = resolve_name(conn, " ".join(args.name))
+    rows = printings(conn, name)
+    emit(args, {"name": name, "printings": rows}, f"{name}\n" + format_printings(rows))
+
+
+def cmd_rulings(conn, args):
+    name = resolve_name(conn, " ".join(args.name))
+    rows = rulings(conn, name)
+    text = f"{name} — {len(rows)} ruling(s)\n" + "\n".join(f"{r['date']}: {r['text']}" for r in rows)
+    emit(args, {"name": name, "rulings": rows}, text)
+
+
+def cmd_set(conn, args):
+    s = conn.execute("SELECT * FROM sets WHERE code = ? COLLATE NOCASE", (args.code,)).fetchone()
+    if not s:
+        s = conn.execute("SELECT * FROM sets WHERE name LIKE ? ORDER BY release_date DESC LIMIT 1",
+                         (f"%{args.code}%",)).fetchone()
+    if not s:
+        raise UsageError(f"No set found for {args.code!r}")
+    s = dict(s)
+    cards = rows_to_dicts(conn.execute(
+        """SELECT p.number, p.name, p.rarity, c.mana_cost, c.type_line
+           FROM printings p JOIN cards c ON c.name = p.name
+                AND coalesce(c.face_name,'') = coalesce(p.face_name,'')
+           WHERE p.set_code = ? GROUP BY p.number, p.name
+           ORDER BY CAST(p.number AS INTEGER), p.number""",
+        (s["code"],),
+    ))
+    s["cards"] = cards
+    lines = [f"{s['name']} ({s['code']}) — {s['type']}, released {s['release_date']}, "
+             f"{s['total_set_size']} cards"]
+    if not args.no_cards:
+        lines += [f"  #{c['number']:<5} {c['rarity'] or '':9} {c['name']}  {c['mana_cost'] or ''}" for c in cards]
+    emit(args, s, "\n".join(lines))
+
+
+def cmd_sets(conn, args):
+    sql, params = "SELECT code, name, type, release_date, total_set_size FROM sets", []
+    clauses = []
+    if args.query:
+        clauses.append("(name LIKE ? OR code LIKE ?)")
+        params += [f"%{args.query}%"] * 2
+    if args.type:
+        clauses.append("type = ?")
+        params.append(args.type)
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += " ORDER BY release_date DESC LIMIT ?"
+    params.append(args.limit)
+    rows = rows_to_dicts(conn.execute(sql, params))
+    emit(args, rows, "\n".join(
+        f"{r['release_date']}  {r['code']:6} {r['name']} ({r['type']}, {r['total_set_size']})" for r in rows))
+
+
+DECK_LINE = re.compile(r"^\s*(?:(\d+)\s*x?\s+)?(.+?)\s*(?:\(([A-Za-z0-9]+)\)\s*[\w-]*)?\s*(?:\*[A-Z]\*)?\s*$")
+
+
+def parse_deck(text: str, blank_line_sideboard: bool = True):
+    """Parse Arena/MTGO/plain decklists. Returns (main, side, commanders).
+
+    Section headers (Deck, Sideboard, Commander) are honored. When
+    blank_line_sideboard is set, cards after the first blank line that follows
+    main-deck cards go to the sideboard (MTGO .txt style)."""
+    sections = {"main": Counter(), "side": Counter(), "commander": Counter()}
+    current = "main"
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip() if not raw.strip().startswith("//") else ""
+        if not line:
+            if blank_line_sideboard and raw.strip() == "" and sum(sections["main"].values()) and current == "main":
+                current = "side_pending"
+            continue
+        low = line.lower().rstrip(":")
+        if low in ("deck", "main", "maindeck", "mainboard"):
+            current = "main"
+            continue
+        if low in ("sideboard", "side", "sb"):
+            current = "side"
+            continue
+        if low in ("commander", "commanders"):
+            current = "commander"
+            continue
+        if low.startswith("sb:"):
+            target, line = "side", line[3:].strip()
+        else:
+            target = "side" if current == "side_pending" else current
+        m = DECK_LINE.match(line)
+        if not m:
+            continue
+        qty = int(m.group(1) or 1)
+        sections[target][m.group(2).strip()] += qty
+    return sections["main"], sections["side"], sections["commander"]
+
+
+def cmd_deck(conn, args):
+    text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
+    fmt = args.format.lower() if args.format else None
+    main, side, commanders = parse_deck(text, blank_line_sideboard=fmt not in COMMANDER_FORMATS)
+    for c in args.commander or []:
+        main.pop(c, None)
+        commanders[c] = 1
+
+    problems, unknown = [], []
+    resolved: dict[str, str] = {}
+    for name in list(main) + list(side) + list(commanders):
+        try:
+            resolved[name] = resolve_name(conn, name)
+        except UsageError as e:
+            unknown.append(str(e))
+
+    def total(counter):
+        return sum(counter.values())
+
+    identity = set()
+    for c in commanders:
+        if c in resolved:
+            face = card_faces(conn, resolved[c])[0]
+            identity |= set(face["color_identity"] or "")
+
+    curve, types, colors_used = Counter(), Counter(), Counter()
+    combined = Counter()
+    for name, qty in list(main.items()) + list(commanders.items()):
+        if name not in resolved:
+            continue
+        canon = resolved[name]
+        combined[canon] += qty
+        face = card_faces(conn, canon)[0]
+        if "Land" not in (face["types"] or "").split():
+            mv = int(face["mana_value"] or 0)
+            curve[min(mv, 7)] += qty
+        for t in (face["types"] or "").split():
+            types[t] += qty
+        for ch in face["color_identity"] or "":
+            colors_used[ch] += qty
+        if fmt in COMMANDER_FORMATS and commanders:
+            outside = set(face["color_identity"] or "") - identity
+            if outside and name not in commanders:
+                problems.append(f"{canon}: color identity {''.join(sorted(outside))} is outside the commander's identity")
+
+    for name, qty in side.items():
+        if name in resolved:
+            combined[resolved[name]] += qty
+
+    if fmt:
+        for canon, qty in combined.items():
+            status = legalities(conn, canon).get(fmt, "Not Legal")
+            if status == "Banned":
+                problems.append(f"{canon}: banned in {fmt}")
+            elif status == "Not Legal":
+                problems.append(f"{canon}: not legal in {fmt}")
+            elif status == "Restricted" and qty > 1:
+                problems.append(f"{canon}: restricted in {fmt} (max 1, deck has {qty})")
+            face = card_faces(conn, canon)[0]
+            unlimited = canon in BASIC_LANDS or any(p in (face["text"] or "") for p in UNLIMITED_COPIES)
+            limit = 1 if fmt in SINGLETON_FORMATS else 4
+            if not unlimited and qty > limit:
+                problems.append(f"{canon}: {qty} copies (max {limit} in {fmt})")
+        size = total(main) + total(commanders)
+        if fmt in DECK_SIZE:
+            if size != DECK_SIZE[fmt]:
+                problems.append(f"Deck has {size} cards including commander(s); {fmt} requires exactly {DECK_SIZE[fmt]}")
+        elif total(main) < 60:
+            problems.append(f"Main deck has {total(main)} cards; minimum is 60")
+        if fmt not in COMMANDER_FORMATS and total(side) > 15:
+            problems.append(f"Sideboard has {total(side)} cards; maximum is 15")
+        if fmt in COMMANDER_FORMATS and not commanders:
+            problems.append("No commander given (add a 'Commander' section or --commander NAME)")
+
+    report = {
+        "format": fmt,
+        "main_count": total(main),
+        "sideboard_count": total(side),
+        "commanders": [resolved.get(c, c) for c in commanders],
+        "commander_identity": "".join(c for c in COLOR_ORDER if c in identity) if commanders else None,
+        "curve": {("7+" if k == 7 else str(k)): v for k, v in sorted(curve.items())},
+        "types": dict(types.most_common()),
+        "color_identity_counts": {c: colors_used[c] for c in COLOR_ORDER if colors_used[c]},
+        "unknown_cards": unknown,
+        "problems": problems,
+        "legal": (not problems and not unknown) if fmt else None,
+    }
+    lines = [f"Main: {report['main_count']}  Sideboard: {report['sideboard_count']}"]
+    if commanders:
+        lines.append(f"Commander(s): {', '.join(report['commanders'])} (identity {report['commander_identity'] or 'C'})")
+    lines.append("Curve (non-land, by mana value): " + "  ".join(f"{k}:{v}" for k, v in report["curve"].items()))
+    lines.append("Types: " + ", ".join(f"{k} {v}" for k, v in report["types"].items()))
+    lines.append("Cards by color identity: " + ", ".join(f"{k} {v}" for k, v in report["color_identity_counts"].items()))
+    if unknown:
+        lines.append("Unrecognized cards:")
+        lines += [f"  {u}" for u in unknown]
+    if fmt:
+        if problems:
+            lines.append(f"NOT legal for {fmt}:")
+            lines += [f"  - {p}" for p in problems]
+        elif not unknown:
+            lines.append(f"Legal for {fmt}.")
+    emit(args, report, "\n".join(lines))
+
+
+def cmd_sql(conn, args):
+    query = " ".join(args.query)
+    if not re.match(r"^\s*(SELECT|WITH|PRAGMA\s+table_info)\b", query, re.IGNORECASE):
+        raise UsageError("Only SELECT / WITH / PRAGMA table_info queries are allowed")
+    cur = conn.execute(query)
+    rows = [dict(zip([d[0] for d in cur.description], r)) for r in cur.fetchmany(args.limit)]
+    if args.json:
+        emit(args, rows, "")
+        return
+    if not rows:
+        print("(no rows)")
+        return
+    cols = list(rows[0])
+    print("\t".join(cols))
+    for r in rows:
+        print("\t".join("" if r[c] is None else str(r[c]).replace("\n", "\\n") for c in cols))
+
+
+def cmd_info(conn, args):
+    meta = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM meta")}
+    for table in ("cards", "printings", "sets", "rulings", "foreign_names"):
+        meta[f"{table}_rows"] = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+    emit(args, meta, "\n".join(f"{k}: {v}" for k, v in meta.items()))
+
+
+# -------------------------------------------------------------------------- cli
+
+def build_parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", help="Output JSON")
+    common.add_argument("--db", help="Path to mtg.sqlite (default: ../data/mtg.sqlite or $MTG_DB)")
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 parents=[common])
+    sub = ap.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("card", parents=[common], help="Look up one card")
+    p.add_argument("name", nargs="+")
+    p.add_argument("--rulings", action="store_true", help="Include rulings")
+    p.add_argument("--printings", action="store_true", help="Include every printing")
+    p.set_defaults(func=cmd_card)
+
+    p = sub.add_parser("search", parents=[common], help="Search cards with filters",
+                       description="All filters combine with AND. Repeat --text/--type/--name to add more terms.")
+    p.add_argument("--name", action="append", help="Name contains")
+    p.add_argument("--text", action="append", help="Rules text contains (literal, case-insensitive)")
+    p.add_argument("--type", action="append", help="Type line contains, e.g. 'Legendary Creature', 'Elf'; exclude with --type=-Creature")
+    p.add_argument("--keyword", action="append", help="Has keyword ability, e.g. Flying")
+    p.add_argument("--colors", help="Colors: 'UR' exactly, '>=UR' at least, '<=UR' within, 'C' colorless")
+    p.add_argument("--identity", help="Color identity, same syntax as --colors (commander: '<=BG')")
+    p.add_argument("--mv", help="Mana value, e.g. 3, '<=2', '>=5'")
+    p.add_argument("--power", help="Power, e.g. '>=4'")
+    p.add_argument("--toughness", help="Toughness, e.g. '<=1'")
+    p.add_argument("--format", help="Legal in format (commander, modern, standard, pauper, ...)")
+    p.add_argument("--restricted", action="store_true", help="With --format, also include restricted cards")
+    p.add_argument("--rarity", help="Has a printing at this rarity (common/uncommon/rare/mythic)")
+    p.add_argument("--set", help="Has a printing in this set code")
+    p.add_argument("--commander", action="store_true", help="Only cards that can be a commander")
+    p.add_argument("--include-funny", action="store_true", help="Include Un-set / acorn cards")
+    p.add_argument("--order", choices=["name", "mv", "edhrec", "power"], default="edhrec")
+    p.add_argument("--limit", type=int, default=25)
+    p.add_argument("--show-text", action="store_true", help="Print rules text under each result")
+    p.set_defaults(func=cmd_search)
+
+    p = sub.add_parser("printings", parents=[common], help="List printings of a card")
+    p.add_argument("name", nargs="+")
+    p.set_defaults(func=cmd_printings)
+
+    p = sub.add_parser("rulings", parents=[common], help="Rulings for a card")
+    p.add_argument("name", nargs="+")
+    p.set_defaults(func=cmd_rulings)
+
+    p = sub.add_parser("set", parents=[common], help="Set details and card list")
+    p.add_argument("code")
+    p.add_argument("--no-cards", action="store_true")
+    p.set_defaults(func=cmd_set)
+
+    p = sub.add_parser("sets", parents=[common], help="List sets, newest first")
+    p.add_argument("--query")
+    p.add_argument("--type", help="expansion, core, commander, masters, ...")
+    p.add_argument("--limit", type=int, default=50)
+    p.set_defaults(func=cmd_sets)
+
+    p = sub.add_parser("deck", parents=[common], help="Analyze/validate a decklist file ('-' for stdin)")
+    p.add_argument("file")
+    p.add_argument("--format", help="Validate against this format")
+    p.add_argument("--commander", action="append", help="Commander name (if not in the list)")
+    p.set_defaults(func=cmd_deck)
+
+    p = sub.add_parser("sql", parents=[common], help="Read-only SQL")
+    p.add_argument("query", nargs="+")
+    p.add_argument("--limit", type=int, default=200)
+    p.set_defaults(func=cmd_sql)
+
+    p = sub.add_parser("info", parents=[common], help="Database build info")
+    p.set_defaults(func=cmd_info)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    conn = None
+    try:
+        conn = connect(args.db)
+        args.func(conn, args)
+    except UsageError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    except sqlite3.Error as e:
+        print(f"sqlite error: {e}", file=sys.stderr)
+        return 2
+    finally:
+        if conn is not None:
+            conn.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

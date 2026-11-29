@@ -1,0 +1,126 @@
+"""End-to-end tests: build a DB from the sample fixture, then query it with the skill CLI.
+
+Run: python3 -m unittest discover -s tests
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "build"))
+sys.path.insert(0, str(ROOT / "skills" / "mtg" / "scripts"))
+
+import build_db  # noqa: E402
+import mtg  # noqa: E402
+import package_skill  # noqa: E402
+
+FIXTURE = ROOT / "tests" / "fixtures" / "AllPrintings.sample.json"
+
+
+def run_cli(db: Path, *args: str) -> tuple[int, str]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        code = mtg.main([*args, "--db", str(db)])
+    return code, out.getvalue()
+
+
+class BuildTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        data = build_db.load_json(FIXTURE)
+        cls.en = Path(cls.tmp.name) / "en.sqlite"
+        cls.en_de = Path(cls.tmp.name) / "en_de.sqlite"
+        cls.en_counts = build_db.build(data, ["English"], cls.en)
+        cls.en_de_counts = build_db.build(data, ["English", "German"], cls.en_de)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_language_parsing(self):
+        self.assertEqual(build_db.parse_languages("en"), ["English"])
+        self.assertEqual(build_db.parse_languages("en, ja,English"), ["English", "Japanese"])
+        with self.assertRaises(SystemExit):
+            build_db.parse_languages("xx")
+
+    def test_english_only_drops_foreign_printings_and_translations(self):
+        self.assertEqual(self.en_counts["foreign_names"], 0)
+        self.assertEqual(self.en_de_counts["foreign_names"], 1)
+        self.assertEqual(self.en_counts["printings"] + 1, self.en_de_counts["printings"])
+        code, out = run_cli(self.en, "sets", "--json")
+        self.assertNotIn("FBB", [s["code"] for s in json.loads(out)])
+
+    def test_oracle_cards_are_deduplicated(self):
+        code, out = run_cli(self.en, "card", "lightning bolt", "--json")
+        rec = json.loads(out)
+        self.assertEqual(len(rec["faces"]), 1)
+        self.assertEqual(sorted(rec["printing_sets"]), ["2X2", "LEA"])
+        # edhrec rank comes from the newest printing
+        self.assertEqual(rec["faces"][0]["edhrec_rank"], 15)
+
+    def test_multiface_lookup_by_face_name(self):
+        code, out = run_cli(self.en, "card", "Ice", "--json")
+        rec = json.loads(out)
+        self.assertEqual(rec["name"], "Fire // Ice")
+        self.assertEqual([f["face_name"] for f in rec["faces"]], ["Fire", "Ice"])
+
+    def test_fuzzy_name(self):
+        code, out = run_cli(self.en, "card", "lightnin bolt")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Lightning Bolt", out)
+
+    def test_foreign_name_lookup_when_language_included(self):
+        code, out = run_cli(self.en_de, "card", "Blitzschlag", "--json")
+        self.assertEqual(json.loads(out)["name"], "Lightning Bolt")
+
+    def test_search_identity_and_format(self):
+        code, out = run_cli(self.en, "search", "--identity", "<=UR", "--format", "commander", "--json")
+        names = {r["name"] for r in json.loads(out)}
+        self.assertEqual(names, {"Lightning Bolt", "Fire // Ice", "Sol Ring"})
+
+    def test_search_commander_keyword(self):
+        code, out = run_cli(self.en, "search", "--commander", "--keyword", "Flying", "--json")
+        self.assertEqual([r["name"] for r in json.loads(out)], ["Atraxa, Grand Unifier"])
+
+    def test_deck_check(self):
+        deck = Path(self.tmp.name) / "deck.txt"
+        deck.write_text(
+            "Commander\n1 Atraxa, Grand Unifier\n\nDeck\n1 Sol Ring\n30 Relentless Rats\n"
+            "2 Lightning Bolt (2X2) 117\n40 Forest\n1 Black Lotus\n",
+            encoding="utf-8",
+        )
+        code, out = run_cli(self.en, "deck", str(deck), "--format", "commander", "--json")
+        report = json.loads(out)
+        problems = "\n".join(report["problems"])
+        self.assertFalse(report["legal"])
+        self.assertIn("Black Lotus: banned", problems)
+        self.assertIn("Lightning Bolt: color identity R", problems)
+        self.assertNotIn("Relentless Rats", problems)
+        self.assertNotIn("Forest", problems)
+
+    def test_sql_is_read_only(self):
+        code, out = run_cli(self.en, "sql", "DELETE FROM cards")
+        self.assertEqual(code, 2)
+
+    def test_package(self):
+        skill = Path(self.tmp.name) / "skill" / "mtg"
+        (skill / "data").mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: mtg\n---\n", encoding="utf-8")
+        (skill / "data" / "mtg.sqlite").write_bytes(self.en.read_bytes())
+        out = Path(self.tmp.name) / "out.zip"
+        package_skill.package(skill, out)
+        with zipfile.ZipFile(out) as zf:
+            self.assertEqual(sorted(zf.namelist()), ["mtg/SKILL.md", "mtg/data/mtg.sqlite"])
+
+
+if __name__ == "__main__":
+    unittest.main()

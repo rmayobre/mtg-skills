@@ -1,0 +1,553 @@
+{
+ "meta": {
+  "date": "2026-11-01",
+  "version": "5.2.2+test"
+ },
+ "data": {
+  "LEA": {
+   "code": "LEA",
+   "name": "Limited Edition Alpha",
+   "type": "core",
+   "releaseDate": "1993-08-05",
+   "baseSetSize": 295,
+   "totalSetSize": 295,
+   "cards": [
+    {
+     "name": "Lightning Bolt",
+     "uuid": "u-bolt-lea",
+     "setCode": "LEA",
+     "number": "161",
+     "rarity": "common",
+     "manaCost": "{R}",
+     "manaValue": 1.0,
+     "colors": [
+      "R"
+     ],
+     "colorIdentity": [
+      "R"
+     ],
+     "type": "Instant",
+     "supertypes": [],
+     "types": [
+      "Instant"
+     ],
+     "subtypes": [],
+     "text": "Lightning Bolt deals 3 damage to any target.",
+     "legalities": {
+      "commander": "Legal",
+      "modern": "Legal",
+      "legacy": "Legal",
+      "vintage": "Legal",
+      "pauper": "Legal"
+     },
+     "language": "English",
+     "layout": "normal",
+     "artist": "Test Artist",
+     "finishes": [
+      "nonfoil",
+      "foil"
+     ],
+     "availability": [
+      "paper"
+     ],
+     "borderColor": "black",
+     "frameVersion": "2015",
+     "identifiers": {
+      "scryfallId": "sf-u-bolt-lea",
+      "scryfallOracleId": "or-Lightning Bolt"
+     },
+     "edhrecRank": 20,
+     "rulings": [
+      {
+       "date": "2024-11-08",
+       "text": "Bolt ruling."
+      }
+     ],
+     "foreignData": [
+      {
+       "language": "German",
+       "name": "Blitzschlag",
+       "text": "Blitzschlag fügt 3 Schadenspunkte zu.",
+       "type": "Spontanzauber"
+      }
+     ]
+    },
+    {
+     "name": "Black Lotus",
+     "uuid": "u-lotus",
+     "setCode": "LEA",
+     "number": "232",
+     "rarity": "rare",
+     "manaCost": "{0}",
+     "manaValue": 0.0,
+     "colors": [],
+     "colorIdentity": [],
+     "type": "Artifact",
+     "supertypes": [],
+     "types": [
+      "Artifact"
+     ],
+     "subtypes": [],
+     "text": "{T}, Sacrifice Black Lotus: Add three mana of any one color.",
+     "legalities": {
+      "vintage": "Restricted",
+      "legacy": "Banned",
+      "commander": "Banned"
+     },
+     "language": "English",
+     "layout": "normal",
+     "artist": "Test Artist",
+     "finishes": [
+      "nonfoil",
+      "foil"
+     ],
+     "availability": [
+      "paper"
+     ],
+     "borderColor": "black",
+     "frameVersion": "2015",
+     "identifiers": {
+      "scryfallId": "sf-u-lotus",
+      "scryfallOracleId": "or-Black Lotus"
+     },
+     "isReserved": true
+    },
+    {
+     "name": "Sol Ring",
+     "uuid": "u-solring-lea",
+     "setCode": "LEA",
+     "number": "270",
+     "rarity": "uncommon",
+     "manaCost": "{1}",
+     "manaValue": 1.0,
+     "colors": [],
+     "colorIdentity": [],
+     "type": "Artifact",
+     "supertypes": [],
+     "types": [
+      "Artifact"
+     ],
+     "subtypes": [],
+     "text": "{T}: Add {C}{C}.",
+     "legalities": {
+      "commander": "Legal",
+      "vintage": "Restricted",
+      "legacy": "Banned"
+     },
+     "language": "English",
+     "layout": "normal",
+     "artist": "Test Artist",
+     "finishes": [
+      "nonfoil",
+      "foil"
+     ],
+     "availability": [
+      "paper"
+     ],
+     "borderColor": "black",
+     "frameVersion": "2015",
+     "identifiers": {
+      "scryfallId": "sf-u-solring-lea",
+      "scryfallOracleId": "or-Sol Ring"
+     },
+     "edhrecRank": 1
+    },
+    {
+     "name": "Forest",
+     "uuid": "u-forest-lea",
+     "setCode": "LEA",
+     "number": "294",
+     "rarity": "common",
+     "manaCost": null,
+     "manaValue": 0.0,
+     "colors": [],
+     "colorIdentity": [
+      "G"
+     ],
+     "type": "Basic Land — Forest",
+     "supertypes": [
+      "Basic"
+     ],
+     "types": [
+      "Land"
+     ],
+     "subtypes": [
+      "Forest"
+     ],
+     "text": "({T}: Add {G}.)",
+     "legalities": {
+      "commander": "Legal",
+      "modern": "Legal",
+      "legacy": "Legal",
+      "vintage": "Legal",
+      "pauper": "Legal"
+     },
+     "language": "English",
+     "layout": "normal",
+     "artist": "Test Artist",
+     "finishes": [
+      "nonfoil",
+      "foil"
+     ],
+     "availability": [
+      "paper"
+     ],
+     "borderColor": "black",
+     "frameVersion": "2015",
+     "identifiers": {
+      "scryfallId": "sf-u-forest-lea",
+      "scryfallOracleId": "or-Forest"
+     }
+    }
+   ]
+  },
+  "FBB": {
+   "code": "FBB",
+   "name": "Foreign Black Border",
+   "type": "core",
+   "releaseDate": "1994-04-01",
+   "baseSetSize": 1,
+   "totalSetSize": 1,
+   "cards": [
+    {
+     "name": "Lightning Bolt",
+     "uuid": "u-bolt-fbb",
+     "setCode": "FBB",
+     "number": "161",
+     "rarity": "common",
+     "manaCost": "{R}",
+     "manaValue": 1.0,
+     "colors": [
+      "R"
+     ],
+     "colorIdentity": [
+      "R"
+     ],
+     "type": "Instant",
+     "supertypes": [],
+     "types": [
+      "Instant"
+     ],
+     "subtypes": [],
+     "text": "Lightning Bolt deals 3 damage to any target.",
+     "legalities": {
+      "commander": "Legal",
+      "modern": "Legal",
+      "legacy": "Legal",
+      "vintage": "Legal",
+      "pauper": "Legal"
+     },
+     "language": "German",
+     "layout": "normal",
+     "artist": "Test Artist",
+     "finishes": [
+      "nonfoil",
+      "foil"
+     ],
+     "availability": [
+      "paper"
+     ],
+     "borderColor": "black",
+     "frameVersion": "2015",
+     "identifiers": {
+      "scryfallId": "sf-u-bolt-fbb",
+      "scryfallOracleId": "or-Lightning Bolt"
+     }
+    }
+   ]
+  },
+  "APC": {
+   "code": "APC",
+   "name": "Apocalypse",
+   "type": "expansion",
+   "releaseDate": "2001-06-04",
+   "baseSetSize": 143,
+   "totalSetSize": 143,
+   "cards": [
+    {
+     "name": "Fire // Ice",
+     "uuid": "u-fire",
+     "setCode": "APC",
+     "number": "128a",
+     "rarity": "uncommon",
+     "manaCost": "{1}{R}",
+     "manaValue": 4.0,
+     "colors": [
+      "R"
+     ],
+     "colorIdentity": [
+      "R",
+      "U"
+     ],
+     "type": "Instant",
+     "supertypes": [],
+     "types": [
+      "Instant"
+     ],
+     "subtypes": [],
+     "text": "Fire deals 2 damage divided as you choose among one or two targets.",
+     "legalities": {
+      "commander": "Legal",
+      "modern": "Legal",
+      "legacy": "Legal",
+      "vintage": "Legal"
+     },
+     "language": "English",
+     "layout": "split",
+     "artist": "Test Artist",
+     "finishes": [
+      "nonfoil",
+      "foil"
+     ],
+     "availability": [
+      "paper"
+     ],
+     "borderColor": "black",
+     "frameVersion": "2015",
+     "identifiers": {
+      "scryfallId": "sf-u-fire",
+      "scryfallOracleId": "or-Fire // Ice"
+     },
+     "faceName": "Fire",
+     "side": "a"
+    },
+    {
+     "name": "Fire // Ice",
+     "uuid": "u-ice",
+     "setCode": "APC",
+     "number": "128b",
+     "rarity": "uncommon",
+     "manaCost": "{1}{U}",
+     "manaValue": 4.0,
+     "colors": [
+      "U"
+     ],
+     "colorIdentity": [
+      "R",
+      "U"
+     ],
+     "type": "Instant",
+     "supertypes": [],
+     "types": [
+      "Instant"
+     ],
+     "subtypes": [],
+     "text": "Tap target permanent.\nDraw a card.",
+     "legalities": {
+      "commander": "Legal",
+      "modern": "Legal",
+      "legacy": "Legal",
+      "vintage": "Legal"
+     },
+     "language": "English",
+     "layout": "split",
+     "artist": "Test Artist",
+     "finishes": [
+      "nonfoil",
+      "foil"
+     ],
+     "availability": [
+      "paper"
+     ],
+     "borderColor": "black",
+     "frameVersion": "2015",
+     "identifiers": {
+      "scryfallId": "sf-u-ice",
+      "scryfallOracleId": "or-Fire // Ice"
+     },
+     "faceName": "Ice",
+     "side": "b"
+    }
+   ]
+  },
+  "2X2": {
+   "code": "2X2",
+   "name": "Double Masters 2022",
+   "type": "masters",
+   "releaseDate": "2022-07-08",
+   "baseSetSize": 331,
+   "totalSetSize": 577,
+   "cards": [
+    {
+     "name": "Lightning Bolt",
+     "uuid": "u-bolt-2x2",
+     "setCode": "2X2",
+     "number": "117",
+     "rarity": "uncommon",
+     "manaCost": "{R}",
+     "manaValue": 1.0,
+     "colors": [
+      "R"
+     ],
+     "colorIdentity": [
+      "R"
+     ],
+     "type": "Instant",
+     "supertypes": [],
+     "types": [
+      "Instant"
+     ],
+     "subtypes": [],
+     "text": "Lightning Bolt deals 3 damage to any target.",
+     "legalities": {
+      "commander": "Legal",
+      "modern": "Legal",
+      "legacy": "Legal",
+      "vintage": "Legal",
+      "pauper": "Legal"
+     },
+     "language": "English",
+     "layout": "normal",
+     "artist": "Test Artist",
+     "finishes": [
+      "nonfoil",
+      "foil"
+     ],
+     "availability": [
+      "paper"
+     ],
+     "borderColor": "black",
+     "frameVersion": "2015",
+     "identifiers": {
+      "scryfallId": "sf-u-bolt-2x2",
+      "scryfallOracleId": "or-Lightning Bolt"
+     },
+     "edhrecRank": 15,
+     "rulings": [
+      {
+       "date": "2024-11-08",
+       "text": "Bolt ruling."
+      }
+     ]
+    }
+   ]
+  },
+  "ONE": {
+   "code": "ONE",
+   "name": "Phyrexia: All Will Be One",
+   "type": "expansion",
+   "releaseDate": "2023-02-03",
+   "baseSetSize": 271,
+   "totalSetSize": 450,
+   "cards": [
+    {
+     "name": "Atraxa, Grand Unifier",
+     "uuid": "u-atraxa",
+     "setCode": "ONE",
+     "number": "196",
+     "rarity": "mythic",
+     "manaCost": "{3}{G}{W}{U}{B}",
+     "manaValue": 7.0,
+     "colors": [
+      "B",
+      "G",
+      "U",
+      "W"
+     ],
+     "colorIdentity": [
+      "B",
+      "G",
+      "U",
+      "W"
+     ],
+     "type": "Legendary Creature — Phyrexian Angel",
+     "supertypes": [
+      "Legendary"
+     ],
+     "types": [
+      "Creature"
+     ],
+     "subtypes": [
+      "Phyrexian",
+      "Angel"
+     ],
+     "text": "Flying, vigilance, deathtouch, lifelink\nWhen Atraxa enters, reveal the top ten cards of your library.",
+     "legalities": {
+      "commander": "Legal",
+      "modern": "Legal",
+      "legacy": "Legal",
+      "vintage": "Legal",
+      "standard": "Legal"
+     },
+     "language": "English",
+     "layout": "normal",
+     "artist": "Test Artist",
+     "finishes": [
+      "nonfoil",
+      "foil"
+     ],
+     "availability": [
+      "paper"
+     ],
+     "borderColor": "black",
+     "frameVersion": "2015",
+     "identifiers": {
+      "scryfallId": "sf-u-atraxa",
+      "scryfallOracleId": "or-Atraxa, Grand Unifier"
+     },
+     "power": "7",
+     "toughness": "7",
+     "keywords": [
+      "Deathtouch",
+      "Flying",
+      "Lifelink",
+      "Vigilance"
+     ],
+     "leadershipSkills": {
+      "commander": true,
+      "brawl": true,
+      "oathbreaker": false
+     }
+    },
+    {
+     "name": "Relentless Rats",
+     "uuid": "u-rats",
+     "setCode": "ONE",
+     "number": "999",
+     "rarity": "common",
+     "manaCost": "{1}{B}{B}",
+     "manaValue": 3.0,
+     "colors": [
+      "B"
+     ],
+     "colorIdentity": [
+      "B"
+     ],
+     "type": "Creature — Rat",
+     "supertypes": [],
+     "types": [
+      "Creature"
+     ],
+     "subtypes": [
+      "Rat"
+     ],
+     "text": "Relentless Rats gets +1/+1 for each other creature you control named Relentless Rats.\nA deck can have any number of cards named Relentless Rats.",
+     "legalities": {
+      "commander": "Legal",
+      "modern": "Legal",
+      "legacy": "Legal",
+      "vintage": "Legal"
+     },
+     "language": "English",
+     "layout": "normal",
+     "artist": "Test Artist",
+     "finishes": [
+      "nonfoil",
+      "foil"
+     ],
+     "availability": [
+      "paper"
+     ],
+     "borderColor": "black",
+     "frameVersion": "2015",
+     "identifiers": {
+      "scryfallId": "sf-u-rats",
+      "scryfallOracleId": "or-Relentless Rats"
+     },
+     "power": "2",
+     "toughness": "2"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,17 @@
+# Card data is downloaded and built in the release workflow. Never commit it.
+skills/*/data/*
+!skills/*/data/.gitkeep
+*.sqlite
+*.sqlite-journal
+AllPrintings*.json
+AllPrintings*.json.xz
+!tests/fixtures/*.json
+
+# Build output
+dist/
+build-report.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
