@@ -16,6 +16,11 @@ Commands:
   rules [NUMBER|WORDS] Comprehensive Rules: a rule by number (903.4) or a keyword search
   glossary TERM        Comprehensive Rules glossary entry
 
+Online (need network; see online.py):
+  scryfall QUERY       Scryfall search syntax, incl. function tags (otag:ramp)
+  price NAME           Today's prices, image and purchase links from Scryfall
+  combos               Commander Spellbook combos for cards or a decklist
+
 Add --json to any command for machine-readable output.
 """
 
@@ -34,7 +39,9 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-import rules as cr  # sibling module: Comprehensive Rules parser (scripts/rules.py)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import online  # noqa: E402  (sibling module, stdlib only)
+import rules as cr  # noqa: E402  (sibling module: Comprehensive Rules parser)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DEFAULT_DB = DATA_DIR / "mtg.sqlite"
@@ -644,6 +651,113 @@ def cmd_info(conn, args):
     emit(args, meta, "\n".join(f"{k}: {v}" for k, v in meta.items()))
 
 
+# ----------------------------------------------------------------------- online
+
+def _price_text(prices: dict) -> str:
+    labels = {"usd": "$", "usd_foil": "$ foil ", "usd_etched": "$ etched ",
+              "eur": "EUR ", "eur_foil": "EUR foil ", "tix": "tix "}
+    return ", ".join(f"{labels.get(k, k + ' ')}{v}" for k, v in prices.items()) or "no price listed"
+
+
+def cmd_scryfall(conn, args):
+    result = online.scryfall_search(" ".join(args.query), args.order, args.limit, args.unique)
+    if args.json:
+        emit(args, result, "")
+        return
+    cards = result["cards"]
+    if not cards:
+        print("Scryfall: no cards matched.")
+        return
+    print(f"Scryfall: {result['total']} card(s) match; showing {len(cards)}.")
+    for c in cards:
+        print(f"{c['name']}  {c['mana_cost'] or ''}  — {c['type_line']}  [{_price_text(c['prices'])}]")
+        if args.show_text and c["oracle_text"]:
+            print("    " + c["oracle_text"].replace("\n", "\n    "))
+
+
+def cmd_price(conn, args):
+    c = online.scryfall_card(" ".join(args.name), args.set)
+    lines = [
+        f"{c['name']} — {c['set_name']} ({c['set']}) #{c['collector_number']}, {c['rarity']}",
+        f"Prices (Scryfall, updated daily): {_price_text(c['prices'])}",
+    ]
+    if c["image"]:
+        lines.append(f"Image: {c['image']}")
+    lines.append(f"Scryfall: {c['scryfall_uri']}")
+    for shop, url in c["purchase_uris"].items():
+        lines.append(f"Buy ({shop}): {url}")
+    emit(args, c, "\n".join(lines))
+
+
+def _format_combo(v: dict) -> list[str]:
+    head = " + ".join(v["cards"])
+    if v["also_requires"]:
+        head += " + " + " + ".join(f"[{t}]" for t in v["also_requires"])
+    lines = [f"* {head}  (identity {v['identity'] or 'C'})",
+             f"  Produces: {', '.join(v['produces'])}"]
+    if v.get("missing"):
+        lines.append(f"  Missing: {', '.join(v['missing'])}")
+    if v["mana_needed"]:
+        lines.append(f"  Mana needed: {v['mana_needed']}")
+    lines.append(f"  {v['url']}")
+    return lines
+
+
+def cmd_combos(conn, args):
+    if args.deck:
+        text = sys.stdin.read() if args.deck == "-" else Path(args.deck).read_text(encoding="utf-8")
+        main_cards, side, commanders = parse_deck(text, blank_line_sideboard=False)
+        main_cards.update(side)
+        for c in args.commander or []:
+            main_cards.pop(c, None)
+            commanders[c] = 1
+
+        def canon(counter):
+            # Spellbook matches exact English names, so fix typos with the offline DB when we have it.
+            out = Counter()
+            for n, q in counter.items():
+                try:
+                    out[resolve_name(conn, n) if conn is not None else n] += q
+                except UsageError:
+                    out[n] += q
+            return out
+
+        result = online.spellbook_find_my_combos(canon(main_cards), canon(commanders), args.limit)
+        if args.json:
+            emit(args, result, "")
+            return
+        lines = [f"Deck identity: {result['identity'] or '?'}",
+                 f"Combos in the deck ({len(result['included'])}):"]
+        for v in result["included"]:
+            lines += _format_combo(v)
+        lines.append(f"One card away ({len(result['almost_included'])}):")
+        for v in result["almost_included"]:
+            lines += _format_combo(v)
+        if result["almost_with_more_colors"]:
+            lines.append(f"({result['almost_with_more_colors']} more need colors outside the deck's identity)")
+        print("\n".join(lines))
+        return
+
+    terms = [f'card:"{n}"' for n in args.card or []]
+    if args.identity:
+        terms.append(f"coloridentity<={args.identity}")
+    if args.query:
+        terms.append(args.query)
+    if not terms:
+        raise UsageError("Give --card NAME, --query Q, or --deck FILE")
+    result = online.spellbook_search(" ".join(terms), args.limit)
+    if args.json:
+        emit(args, result, "")
+        return
+    lines = [f"Commander Spellbook: {result['total']} combo(s) for {result['query']}; showing {len(result['combos'])}."]
+    for v in result["combos"]:
+        lines += _format_combo(v)
+    print("\n".join(lines))
+
+
+ONLINE_COMMANDS = {"scryfall", "price", "combos"}
+
+
 # ------------------------------------------------------------- rules commands
 
 def load_rules(path: str | None) -> cr.Rules:
@@ -793,6 +907,31 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("info", parents=[common], help="Database build info")
     p.set_defaults(func=cmd_info)
 
+    p = sub.add_parser("scryfall", parents=[common], help="[online] Scryfall search, incl. otag: function tags",
+                       description="Full Scryfall syntax: otag:ramp id<=bg f:commander usd<1 ...")
+    p.add_argument("query", nargs="+")
+    p.add_argument("--order", choices=online.SCRYFALL_ORDERS, default="edhrec")
+    p.add_argument("--unique", choices=["cards", "prints", "art"], default="cards")
+    p.add_argument("--limit", type=int, default=25)
+    p.add_argument("--show-text", action="store_true", help="Print Oracle text under each result")
+    p.set_defaults(func=cmd_scryfall)
+
+    p = sub.add_parser("price", parents=[common], help="[online] Prices, image and buy links from Scryfall")
+    p.add_argument("name", nargs="+")
+    p.add_argument("--set", help="Price a specific set's printing")
+    p.set_defaults(func=cmd_price)
+
+    p = sub.add_parser("combos", parents=[common], help="[online] Commander Spellbook combos",
+                       description="Combos using --card (repeatable), or with --deck, the combos a decklist "
+                                   "has and the ones it is one card away from.")
+    p.add_argument("--card", action="append", help="Combo must use this card")
+    p.add_argument("--identity", help="Limit to a color identity, e.g. bg (with --card/--query)")
+    p.add_argument("--query", help="Raw Spellbook search, e.g. 'result:\"Infinite mana\"'")
+    p.add_argument("--deck", help="Decklist file ('-' for stdin) to check with find-my-combos")
+    p.add_argument("--commander", action="append", help="Commander name (if not in the list)")
+    p.add_argument("--limit", type=int, default=10)
+    p.set_defaults(func=cmd_combos)
+
     # Rules commands read data/rules.txt and do not need the card database.
     p = sub.add_parser("rules", parents=[common], help="Comprehensive Rules by number or keyword",
                        description="With a number (903.4, 702.19b, 903, 9) prints that rule and the rules "
@@ -812,9 +951,19 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     conn = None
     try:
-        if getattr(args, "needs_db", True):
+        if args.command in ONLINE_COMMANDS:
+            # Online commands work without the database; combos --deck uses it to fix names if present.
+            try:
+                conn = connect(args.db)
+            except UsageError:
+                conn = None
+        elif getattr(args, "needs_db", True):
+            # Rules commands set needs_db=False: they read data/rules.txt only.
             conn = connect(args.db)
         args.func(conn, args)
+    except online.OnlineError as e:
+        print(f"online lookup failed: {e}", file=sys.stderr)
+        return 3
     except UsageError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
