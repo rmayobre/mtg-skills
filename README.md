@@ -20,7 +20,7 @@ What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
 
 The card database only ships in the release zip. It is not committed to this repo.
 
-#### Claude (claude.ai web, desktop, and mobile apps)
+#### Claude (claude.ai and the desktop app)
 
 1. Open the [latest release](../../releases/latest) and download
    `mtg-skill-<version>-en.zip` from **Assets**. Don't unzip it.
