@@ -15,10 +15,9 @@ jobs:
       matrix:
         # 3.9 guards against newer syntax creeping into the skill scripts,
         # which run in whatever Python the Claude sandbox provides.
+        # uv is used because setup-python has no 3.9 build for current Ubuntu runners.
         python-version: ["3.9", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - run: python -m unittest discover -s tests -v
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --no-project --python ${{ matrix.python-version }} python -m unittest discover -s tests -v
