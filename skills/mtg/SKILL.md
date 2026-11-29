@@ -1,6 +1,6 @@
 ---
 name: mtg
-description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets) and help build or check decks, using a bundled offline MTGJSON database. Use whenever the user asks about MTG cards, sets, formats, banlists, or deckbuilding.
+description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets) and help build or check decks, using a bundled offline MTGJSON database, plus optional online lookups for card prices and images, Scryfall function tags (otag:ramp), and Commander Spellbook combos. Use whenever the user asks about MTG cards, sets, formats, banlists, prices, combos, or deckbuilding.
 ---
 
 # Magic: The Gathering card data
@@ -74,12 +74,52 @@ are allowed), deck size, sideboard size, and commander color identity.
 3. Read the actual Oracle text of anything you recommend with `card`.
 4. Write the list to a file and run `deck FILE --format FORMAT` before
    presenting it. Fix every problem it reports.
+5. For Commander, if the network works, run `combos --deck FILE` and mention
+   combos the deck has or is one card away from. Note any infinite combo the
+   user may not want at their table.
+
+## Online lookups (optional, need network)
+
+Three commands call free public APIs for what the offline data lacks. Use the
+offline commands first whenever they can answer; go online only for:
+
+| Need | Command |
+|------|---------|
+| Cards by role or synergy (ramp, sac outlets, tutors, removal) | `scryfall 'otag:ramp id<=bg f:commander'` |
+| Today's price, card image, buy links | `price "Sol Ring"` (`--set C21` for one printing) |
+| Combos with a card | `combos --card "Thassa's Oracle" --identity ub` |
+| Combos a deck has or is one card from | `combos --deck decklist.txt` |
+
+```bash
+python3 scripts/mtg.py scryfall 'otag:sacrifice-outlet id<=br f:commander usd<2' --show-text
+python3 scripts/mtg.py scryfall 'otag:removal t:instant f:pauper' --order usd --limit 15
+python3 scripts/mtg.py combos --query 'result:"Infinite mana" coloridentity<=g'
+```
+
+- `scryfall` takes full Scryfall syntax. Function tags (`otag:`) are community
+  labels for what a card does; they find synergy pieces that a `--text` search
+  misses. Common tags: `ramp`, `mana-rock`, `card-draw`, `removal`,
+  `board-wipe`, `counterspell`, `tutor`, `sacrifice-outlet`, `recursion`,
+  `token-generator`, `lifegain`. Art tags are `atag:`.
+- Keep it to a few calls per question. Responses are cached for a day and calls
+  are spaced out, but each new query is a real request. Prefer one broad query
+  with `--limit` over many narrow ones.
+- Still read the Oracle text of anything you recommend with the offline `card`
+  command; it is authoritative for legality in the bundled data's date.
+- Prices are Scryfall's daily market prices in USD/EUR/MTGO tix. Say they are
+  approximate and from today.
+- If a command exits with "online lookup failed", the sandbox has no network.
+  Do not retry. Tell the user live data was unavailable and that they can turn
+  on network access for code execution and allow `api.scryfall.com` and
+  `backend.commanderspellbook.com`, then answer from the offline data.
+- Do not fetch these APIs any other way (curl, web search) to get around a
+  failure.
 
 ## What the data does not have
 
-- Prices and live market data (not bundled). Say so if asked.
-- Card images. Give the Scryfall link instead:
-  `https://scryfall.com/card/<scryfall_id>` using `printings --json`.
+- Prices and card images (use `price` online). Offline, give the Scryfall link
+  `https://scryfall.com/card/<scryfall_id>` from `printings --json`.
+- Synergy tags and combos (use `scryfall` and `combos` online).
 - Tokens are not included yet.
 - Printings and translations only for the languages the database was built with
   (`info` shows them; the default release is English only).

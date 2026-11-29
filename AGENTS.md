@@ -11,6 +11,7 @@ follows the Claude Agent Skill layout:
 skills/mtg/
   SKILL.md          # frontmatter (name, description) + instructions for the model
   scripts/mtg.py    # query CLI the model runs inside its sandbox
+  scripts/online.py # optional Scryfall / Commander Spellbook lookups (cached, urllib)
   references/       # extra docs the model reads on demand
   data/             # mtg.sqlite.xz in releases (gitignored, release-only)
 build/
@@ -19,6 +20,7 @@ build/
 tests/
   fixtures/AllPrintings.sample.json   # tiny hand-made MTGJSON sample
   test_skill.py                       # builds from the fixture and exercises the CLI
+  test_online.py                      # online commands against faked HTTP
 .github/workflows/
   ci.yml            # unit tests on every PR/push
   release.yml       # full build + zip; publishes a GitHub release on v* tags
@@ -32,8 +34,13 @@ tests/
 - **Standard library only** in `skills/*/scripts/` and `build/`. Skill scripts
   run in Claude's code sandbox, which may have no network and no pip. Keep
   them compatible with Python 3.9 (CI checks this).
-- **No runtime network calls** from skill scripts. The point of bundling data is
-  avoiding per-IP API rate limits (Scryfall etc.).
+- **Offline first.** The point of bundling data is avoiding per-IP API rate
+  limits (Scryfall etc.), so the offline commands never touch the network.
+  Network calls live only in `scripts/online.py` and the opt-in `scryfall`,
+  `price`, and `combos` commands. They must cache responses, space out
+  requests, send a generic User-Agent (no user details), fail with a clear
+  message when there is no network, and be tested with faked HTTP (never real
+  requests in tests).
 - Keep `SKILL.md` short and procedural; put detail in `references/`.
 - **Size budget: 30 MB uncompressed** for the whole skill folder (Claude's
   limit). The release ships `data/mtg.sqlite.xz`; `mtg.py` unpacks it to a temp

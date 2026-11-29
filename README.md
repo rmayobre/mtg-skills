@@ -15,6 +15,14 @@ What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
 - Search by text, type, colors, color identity, mana value, P/T, keyword, format, rarity, set
 - List printings, rulings, sets
 - Check a decklist against a format (bans, copy limits, deck size, commander color identity) and show its curve
+- Online, when the sandbox has network access:
+  - Scryfall search with function tags (`otag:ramp`, `otag:sacrifice-outlet`) to find cards by role
+  - Today's prices, card images, and buy links from Scryfall
+  - Combos from [Commander Spellbook](https://commanderspellbook.com): combos using a card, and the combos a decklist has or is one card away from
+
+The offline commands always work. The online ones call the free Scryfall and
+Commander Spellbook APIs, cache answers for a day, and space out requests. If
+the sandbox has no network, they say so and Claude answers from the offline data.
 
 ### Install
 
@@ -28,7 +36,10 @@ The card database only ships in the release zip. It is not committed to this rep
    file creation**. Skills need it, because the skill runs a Python script.
 3. Open **Customize > Skills** ([claude.ai/customize/skills](https://claude.ai/customize/skills)),
    upload the zip, and make sure the `mtg` skill is toggled on.
-4. Check it works: start a new chat and ask something like
+4. Optional, for prices, Scryfall tags, and combos: allow network access for
+   code execution, and add `api.scryfall.com` and `backend.commanderspellbook.com`
+   if your settings use an allowlist.
+5. Check it works: start a new chat and ask something like
    *"What does Lightning Bolt do, and is it legal in Pauper?"*. Claude should run
    the skill's script instead of answering from memory.
 
@@ -83,6 +94,8 @@ That attaches `mtg-skill-v0.1.0-en-de.zip` next to the English zip.
 
 ## Data and licensing
 
-Card data comes from MTGJSON. Magic: The Gathering card text and names are
+Card data comes from MTGJSON. Online lookups use the
+[Scryfall API](https://scryfall.com/docs/api) and
+[Commander Spellbook](https://commanderspellbook.com). Magic: The Gathering card text and names are
 © Wizards of the Coast. This project is unofficial Fan Content and is not
 approved or endorsed by Wizards of the Coast.
