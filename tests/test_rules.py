@@ -137,6 +137,11 @@ class CliTests(unittest.TestCase):
         # The keyword's heading first, then 702.19b, which says "trample" twice.
         self.assertEqual([r["number"] for r in data["rules"]], ["702.19", "702.19b", "702.19a"])
 
+    def test_rules_keyword_skips_fuzzy_glossary(self):
+        # A misspelling only matches the glossary by fuzzy match, which search skips.
+        code, out, _ = run_cli("rules", "trampel", "--json")
+        self.assertEqual(json.loads(out)["glossary"], [])
+
     def test_rules_contents(self):
         code, out, _ = run_cli("rules")
         self.assertIn("  903. Commander", out)

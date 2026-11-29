@@ -239,9 +239,9 @@ class Rules:
         scored.sort(key=lambda t: t[:4])
         return [t[4] for t in scored[:limit]]
 
-    def find_terms(self, query: str) -> list[dict]:
+    def find_terms(self, query: str, fuzzy: bool = True) -> list[dict]:
         """Glossary entries for a term: exact match, else terms containing it,
-        else close spellings."""
+        else (with fuzzy) close spellings."""
         q = " ".join(query_words(query))
         if not q:
             return []
@@ -252,6 +252,8 @@ class Rules:
         partial = [g for g in self.glossary if q in g["term"].lower()]
         if partial:
             return sorted(partial, key=lambda g: len(g["term"]))
+        if not fuzzy:
+            return []
         terms = {g["term"].lower(): g for g in self.glossary}
         return [terms[t] for t in difflib.get_close_matches(q, list(terms), n=3, cutoff=0.75)]
 

@@ -691,7 +691,8 @@ def cmd_rules(conn, args):
              header + "\n\n" + "\n\n".join(format_rule(e) for e in found))
         return
 
-    terms = rules.find_terms(query)[:3]
+    # Only exact or containing matches here; close spellings are noise next to search results.
+    terms = rules.find_terms(query, fuzzy=False)[:3]
     found = rules.search(query, args.limit)
     lines = [header]
     for g in terms:
