@@ -15,6 +15,8 @@ What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
 - Search by text, type, colors, color identity, mana value, P/T, keyword, format, rarity, set
 - List printings, rulings, sets
 - Check a decklist against a format (bans, copy limits, deck size, commander color identity) and show its curve
+- Answer rules questions from the bundled Comprehensive Rules: look up a rule by number (`903.4`),
+  search by keyword (`commander damage`), or read a glossary term
 
 ### Install
 
@@ -71,9 +73,21 @@ runs (a few seconds). The packaging step fails if the skill is over 29 MB.
 python3 build/build_db.py --out skills/mtg/data/mtg.sqlite
 ```
 
+The Comprehensive Rules come from Wizards' [rules page](https://magic.wizards.com/en/rules).
+The file name changes with each rules update, so `build/fetch_rules.py` reads the
+page for the current TXT link, cleans up its encoding, and writes `data/rules.txt`:
+
+```bash
+python3 build/fetch_rules.py --out skills/mtg/data/rules.txt
+python3 build/fetch_rules.py --url "https://media.wizards.com/.../MagicCompRules 20261106.txt" --out skills/mtg/data/rules.txt
+python3 build/fetch_rules.py --input "MagicCompRules 20261106.txt" --out skills/mtg/data/rules.txt  # already downloaded
+```
+
 ### Release
 
 Push a `v*` tag; `.github/workflows/release.yml` builds and publishes the zip.
+Each build downloads the newest MTGJSON data and the newest Comprehensive Rules.
+If the rules link can't be found, run the workflow manually and set `rules_url`.
 
 Release assets are named `mtg-skill-<version>-<languages>.zip`, with the language
 codes at the end, for example `mtg-skill-v0.1.0-en.zip`. Tag pushes build English
@@ -83,6 +97,6 @@ That attaches `mtg-skill-v0.1.0-en-de.zip` next to the English zip.
 
 ## Data and licensing
 
-Card data comes from MTGJSON. Magic: The Gathering card text and names are
-© Wizards of the Coast. This project is unofficial Fan Content and is not
+Card data comes from MTGJSON. The Comprehensive Rules come from Wizards of the
+Coast. Magic: The Gathering card text, names, and rules are © Wizards of the Coast. This project is unofficial Fan Content and is not
 approved or endorsed by Wizards of the Coast.

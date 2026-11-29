@@ -11,14 +11,18 @@ follows the Claude Agent Skill layout:
 skills/mtg/
   SKILL.md          # frontmatter (name, description) + instructions for the model
   scripts/mtg.py    # query CLI the model runs inside its sandbox
+  scripts/rules.py  # Comprehensive Rules parser/search used by `mtg.py rules` and `glossary`
   references/       # extra docs the model reads on demand
-  data/             # mtg.sqlite.xz in releases (gitignored, release-only)
+  data/             # mtg.sqlite.xz and rules.txt in releases (gitignored, release-only)
 build/
   build_db.py       # downloads MTGJSON AllPrintings and builds the SQLite DB, trimmed by language
+  fetch_rules.py    # finds and downloads the latest Comprehensive Rules TXT from Wizards
   package_skill.py  # zips a skill folder into the upload format (<name>/SKILL.md at zip root)
 tests/
   fixtures/AllPrintings.sample.json   # tiny hand-made MTGJSON sample
+  fixtures/MagicCompRules.sample.txt  # tiny hand-made Comprehensive Rules sample
   test_skill.py                       # builds from the fixture and exercises the CLI
+  test_rules.py                       # rules parsing, encodings, rules/glossary commands
 .github/workflows/
   ci.yml            # unit tests on every PR/push
   release.yml       # full build + zip; publishes a GitHub release on v* tags
@@ -26,9 +30,9 @@ tests/
 
 ## Hard rules
 
-- **Never commit card data.** `data/`, `*.sqlite`, and MTGJSON downloads are
-  gitignored. The database is built only in `release.yml` and shipped only in
-  release zips.
+- **Never commit card data.** `data/`, `*.sqlite`, MTGJSON downloads, and the
+  Comprehensive Rules TXT are gitignored. The database and `rules.txt` are
+  built only in `release.yml` and shipped only in release zips.
 - **Standard library only** in `skills/*/scripts/` and `build/`. Skill scripts
   run in Claude's code sandbox, which may have no network and no pip. Keep
   them compatible with Python 3.9 (CI checks this).
@@ -62,6 +66,10 @@ python3 build/build_db.py --out dist/mtg.sqlite --xz skills/mtg/data/mtg.sqlite.
 # Build from the fixture for quick manual testing
 python3 build/build_db.py --input tests/fixtures/AllPrintings.sample.json --out skills/mtg/data/mtg.sqlite
 python3 skills/mtg/scripts/mtg.py card "Lightning Bolt"
+
+# Add the Comprehensive Rules (finds the current TXT link on magic.wizards.com/en/rules)
+python3 build/fetch_rules.py --out skills/mtg/data/rules.txt
+python3 skills/mtg/scripts/mtg.py rules 903.4
 
 # Package (fails above 29 MB uncompressed)
 python3 build/package_skill.py skills/mtg dist/mtg-skill-dev-en.zip --max-mb 29
