@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -26,8 +27,8 @@ FIXTURE = ROOT / "tests" / "fixtures" / "AllPrintings.sample.json"
 
 
 def run_cli(db: Path, *args: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = mtg.main([*args, "--db", str(db)])
     return code, out.getvalue()
 
@@ -110,6 +111,43 @@ class BuildTests(unittest.TestCase):
     def test_sql_is_read_only(self):
         code, out = run_cli(self.en, "sql", "DELETE FROM cards")
         self.assertEqual(code, 2)
+
+    def test_xz_database_is_unpacked_on_first_use(self):
+        xz = Path(self.tmp.name) / "shipped" / "mtg.sqlite.xz"
+        build_db.compress_xz(self.en, xz)
+        cache = Path(self.tmp.name) / "cache"
+        os.environ["MTG_CACHE_DIR"] = str(cache)
+        try:
+            for _ in range(2):  # second run reuses the unpacked copy
+                code, out = run_cli(xz, "card", "Sol Ring", "--json")
+                self.assertEqual(code, 0, out)
+                self.assertEqual(json.loads(out)["name"], "Sol Ring")
+        finally:
+            del os.environ["MTG_CACHE_DIR"]
+        self.assertEqual(len(list(cache.glob("*.sqlite"))), 1)
+        self.assertEqual(list(cache.glob("*.partial")), [])
+
+    def test_restricted_search(self):
+        code, out = run_cli(self.en, "search", "--format", "vintage", "--json")
+        legal = {r["name"] for r in json.loads(out)}
+        code, out = run_cli(self.en, "search", "--format", "vintage", "--restricted", "--json")
+        with_restricted = {r["name"] for r in json.loads(out)}
+        self.assertNotIn("Sol Ring", legal)
+        self.assertIn("Sol Ring", with_restricted)
+
+    def test_legalities_view(self):
+        code, out = run_cli(self.en, "sql", "SELECT status FROM legalities WHERE name = 'Black Lotus' AND format = 'vintage'", "--json")
+        self.assertEqual(json.loads(out), [{"status": "Restricted"}])
+
+    def test_size_limit(self):
+        skill = Path(self.tmp.name) / "big" / "mtg"
+        (skill / "data").mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: mtg\n---\n", encoding="utf-8")
+        (skill / "data" / "mtg.sqlite.xz").write_bytes(b"x" * 2_000_000)
+        out = Path(self.tmp.name) / "big.zip"
+        with self.assertRaises(SystemExit):
+            package_skill.package(skill, out, max_mb=1)
+        self.assertEqual(package_skill.package(skill, out, max_mb=3)["files"], 2)
 
     def test_package(self):
         skill = Path(self.tmp.name) / "skill" / "mtg"

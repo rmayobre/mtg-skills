@@ -22,14 +22,20 @@ from __future__ import annotations
 import argparse
 import difflib
 import json
+import lzma
 import os
 import re
+import shutil
 import sqlite3
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
-DEFAULT_DB = Path(__file__).resolve().parent.parent / "data" / "mtg.sqlite"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DEFAULT_DB = DATA_DIR / "mtg.sqlite"
+# Releases ship the database xz-compressed to stay under the skill size limit.
+DEFAULT_DB_XZ = DATA_DIR / "mtg.sqlite.xz"
 
 COLOR_ORDER = "WUBRG"
 COLOR_WORDS = {
@@ -57,13 +63,52 @@ class UsageError(Exception):
 
 # --------------------------------------------------------------------------- db
 
+def unpack_xz(xz_path: Path) -> Path:
+    """Decompress the shipped .xz database once into a temp folder and reuse it.
+
+    The cache file name includes the archive's size and mtime, so a new release
+    unpacks again instead of reading a stale copy.
+    """
+    st = xz_path.stat()
+    cache_dir = Path(os.environ.get("MTG_CACHE_DIR") or Path(tempfile.gettempdir()) / "mtg-skill")
+    target = cache_dir / f"mtg-{st.st_size}-{int(st.st_mtime)}.sqlite"
+    if target.exists():
+        return target
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    print("Unpacking card database (first run only)...", file=sys.stderr)
+    # Write to a temp name and rename, so an interrupted unpack never leaves a broken file.
+    fd, tmp_name = tempfile.mkstemp(dir=cache_dir, suffix=".partial")
+    try:
+        with os.fdopen(fd, "wb") as out, lzma.open(xz_path, "rb") as src:
+            shutil.copyfileobj(src, out, length=1 << 20)
+        os.replace(tmp_name, target)
+    finally:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+    return target
+
+
+def find_db(path: str | None) -> Path:
+    explicit = path or os.environ.get("MTG_DB")
+    if explicit:
+        db_path = Path(explicit)
+        if db_path.suffix == ".xz" and db_path.exists():
+            return unpack_xz(db_path)
+        if db_path.exists():
+            return db_path
+        raise UsageError(f"Database not found at {db_path}")
+    if DEFAULT_DB.exists():
+        return DEFAULT_DB
+    if DEFAULT_DB_XZ.exists():
+        return unpack_xz(DEFAULT_DB_XZ)
+    raise UsageError(
+        f"No database in {DATA_DIR}. Build it with build/build_db.py "
+        "or download a release zip, which includes data/mtg.sqlite.xz."
+    )
+
+
 def connect(path: str | None) -> sqlite3.Connection:
-    db_path = Path(path or os.environ.get("MTG_DB") or DEFAULT_DB)
-    if not db_path.exists():
-        raise UsageError(
-            f"Database not found at {db_path}. Build it with build/build_db.py "
-            "or download a release that includes data/mtg.sqlite."
-        )
+    db_path = find_db(path)
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     return conn
@@ -77,8 +122,8 @@ def resolve_name(conn: sqlite3.Connection, query: str) -> str:
     """Find the canonical card name for a user-typed name. Raises UsageError if none."""
     q = query.strip()
     for sql in (
-        "SELECT name FROM cards WHERE name = ? LIMIT 1",
-        "SELECT name FROM cards WHERE name = ? COLLATE NOCASE LIMIT 1",
+        "SELECT name FROM card_names WHERE name = ? LIMIT 1",
+        "SELECT name FROM card_names WHERE name = ? COLLATE NOCASE LIMIT 1",
         "SELECT name FROM cards WHERE face_name = ? COLLATE NOCASE LIMIT 1",
         "SELECT name FROM foreign_names WHERE foreign_name = ? COLLATE NOCASE LIMIT 1",
     ):
@@ -87,13 +132,13 @@ def resolve_name(conn: sqlite3.Connection, query: str) -> str:
             return row["name"]
 
     like = conn.execute(
-        "SELECT DISTINCT name FROM cards WHERE name LIKE ? ORDER BY length(name) LIMIT 10",
+        "SELECT name FROM card_names WHERE name LIKE ? ORDER BY length(name) LIMIT 10",
         (f"%{q}%",),
     ).fetchall()
     if len(like) == 1:
         return like[0]["name"]
 
-    all_names = [r["name"] for r in conn.execute("SELECT DISTINCT name FROM cards")]
+    all_names = [r["name"] for r in conn.execute("SELECT name FROM card_names")]
     close = difflib.get_close_matches(q, all_names, n=5, cutoff=0.75)
     lowered = {n.lower(): n for n in all_names}
     close_ci = difflib.get_close_matches(q.lower(), list(lowered), n=5, cutoff=0.75)
@@ -119,18 +164,17 @@ def legalities(conn, name: str) -> dict:
 
 def rulings(conn, name: str) -> list[dict]:
     return rows_to_dicts(conn.execute(
-        "SELECT date, text FROM rulings WHERE name = ? ORDER BY date, rowid", (name,)
+        """SELECT r.date, r.text FROM card_ruling r JOIN card_names n ON n.id = r.card_id
+           WHERE n.name = ? ORDER BY r.date, r.rowid""", (name,)
     ))
 
 
 def printings(conn, name: str) -> list[dict]:
     return rows_to_dicts(conn.execute(
         """SELECT p.set_code, s.name AS set_name, s.release_date, p.number, p.rarity,
-                  p.artist, p.language, p.finishes, p.is_promo, p.scryfall_id,
-                  group_concat(p.face_name, ' // ') AS faces
+                  p.artist, p.language, p.finishes, p.is_promo, p.scryfall_id
            FROM printings p LEFT JOIN sets s ON s.code = p.set_code
            WHERE p.name = ?
-           GROUP BY p.set_code, p.number, p.language
            ORDER BY s.release_date, p.set_code, p.number""",
         (name,),
     ))
@@ -323,17 +367,16 @@ def cmd_search(conn, args):
     if args.toughness:
         where.append(numeric_clause("c.toughness", args.toughness, params))
     if args.format:
-        status = "Restricted" if args.restricted else "Legal"
         where.append(
-            "EXISTS (SELECT 1 FROM legalities l WHERE l.name = c.name AND l.format = ? "
-            "AND l.status IN ('Legal', ?))"
+            "EXISTS (SELECT 1 FROM card_legality l JOIN formats f ON f.id = l.format_id "
+            "WHERE l.card_id = c.card_id AND f.name = ? AND l.status IN (1, ?))"
         )
-        params += [args.format.lower(), status]
+        params += [args.format.lower(), 2 if args.restricted else 1]
     if args.rarity:
-        where.append("EXISTS (SELECT 1 FROM printings p WHERE p.name = c.name AND p.rarity = ?)")
+        where.append("EXISTS (SELECT 1 FROM printing p WHERE p.card_id = c.card_id AND p.rarity = ?)")
         params.append(args.rarity.lower())
     if args.set:
-        where.append("EXISTS (SELECT 1 FROM printings p WHERE p.name = c.name AND p.set_code = ? COLLATE NOCASE)")
+        where.append("EXISTS (SELECT 1 FROM printing p WHERE p.card_id = c.card_id AND p.set_code = ? COLLATE NOCASE)")
         params.append(args.set)
     if args.commander:
         where.append("c.can_be_commander = 1")
@@ -390,10 +433,9 @@ def cmd_set(conn, args):
         raise UsageError(f"No set found for {args.code!r}")
     s = dict(s)
     cards = rows_to_dicts(conn.execute(
-        """SELECT p.number, p.name, p.rarity, c.mana_cost, c.type_line
-           FROM printings p JOIN cards c ON c.name = p.name
-                AND coalesce(c.face_name,'') = coalesce(p.face_name,'')
-           WHERE p.set_code = ? GROUP BY p.number, p.name
+        """SELECT p.number, c.name, p.rarity, c.mana_cost, c.type_line
+           FROM printing p JOIN cards c ON c.card_id = p.card_id AND coalesce(c.side, 'a') = 'a'
+           WHERE p.set_code = ? GROUP BY p.number, c.name
            ORDER BY CAST(p.number AS INTEGER), p.number""",
         (s["code"],),
     ))
@@ -587,7 +629,7 @@ def cmd_sql(conn, args):
 
 def cmd_info(conn, args):
     meta = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM meta")}
-    for table in ("cards", "printings", "sets", "rulings", "foreign_names"):
+    for table in ("card_names", "cards", "printing", "sets", "card_ruling", "card_foreign"):
         meta[f"{table}_rows"] = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
     emit(args, meta, "\n".join(f"{k}: {v}" for k, v in meta.items()))
 

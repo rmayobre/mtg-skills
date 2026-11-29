@@ -57,9 +57,18 @@ Claude to run `python3 scripts/mtg.py info` from the skill.
 Requires Python 3.9+ and nothing else.
 
 ```bash
-python3 build/build_db.py --out skills/mtg/data/mtg.sqlite          # English only (default)
-python3 build/build_db.py --languages en,de --out skills/mtg/data/mtg.sqlite
-python3 build/package_skill.py skills/mtg dist/mtg-skill-dev-en.zip
+python3 build/build_db.py --out dist/mtg.sqlite --xz skills/mtg/data/mtg.sqlite.xz   # English only (default)
+python3 build/build_db.py --languages en,de --out dist/mtg.sqlite --xz skills/mtg/data/mtg.sqlite.xz
+python3 build/package_skill.py skills/mtg dist/mtg-skill-dev-en.zip --max-mb 29
+```
+
+Claude limits a skill to 30 MB uncompressed, so the database ships
+xz-compressed and the query script unpacks it to a temp folder the first time it
+runs (a few seconds). The packaging step fails if the skill is over 29 MB.
+
+```bash
+# Local testing can skip compression: the script also reads data/mtg.sqlite directly
+python3 build/build_db.py --out skills/mtg/data/mtg.sqlite
 ```
 
 ### Release

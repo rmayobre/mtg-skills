@@ -12,9 +12,9 @@ skills/mtg/
   SKILL.md          # frontmatter (name, description) + instructions for the model
   scripts/mtg.py    # query CLI the model runs inside its sandbox
   references/       # extra docs the model reads on demand
-  data/             # built card database (gitignored, release-only)
+  data/             # mtg.sqlite.xz in releases (gitignored, release-only)
 build/
-  build_db.py       # downloads MTGJSON AllPrintings and builds data/mtg.sqlite, trimmed by language
+  build_db.py       # downloads MTGJSON AllPrintings and builds the SQLite DB, trimmed by language
   package_skill.py  # zips a skill folder into the upload format (<name>/SKILL.md at zip root)
 tests/
   fixtures/AllPrintings.sample.json   # tiny hand-made MTGJSON sample
@@ -35,6 +35,11 @@ tests/
 - **No runtime network calls** from skill scripts. The point of bundling data is
   avoiding per-IP API rate limits (Scryfall etc.).
 - Keep `SKILL.md` short and procedural; put detail in `references/`.
+- **Size budget: 30 MB uncompressed** for the whole skill folder (Claude's
+  limit). The release ships `data/mtg.sqlite.xz`; `mtg.py` unpacks it to a temp
+  folder on first use. `package_skill.py --max-mb 29` fails the release build
+  if the skill grows past 29 MB. Check the job summary's table sizes before
+  adding columns or languages.
 - If you change the database schema, bump `SCHEMA_VERSION` in `build/build_db.py`
   and update `skills/mtg/references/schema.md` and the tests together.
 
@@ -52,14 +57,14 @@ release workflow takes the same list as its `languages` input.
 python3 -m unittest discover -s tests
 
 # Build the real database locally (~100 MB download, needs a few GB of RAM)
-python3 build/build_db.py --out skills/mtg/data/mtg.sqlite
+python3 build/build_db.py --out dist/mtg.sqlite --xz skills/mtg/data/mtg.sqlite.xz
 
 # Build from the fixture for quick manual testing
 python3 build/build_db.py --input tests/fixtures/AllPrintings.sample.json --out skills/mtg/data/mtg.sqlite
 python3 skills/mtg/scripts/mtg.py card "Lightning Bolt"
 
-# Package
-python3 build/package_skill.py skills/mtg dist/mtg-skill-dev-en.zip
+# Package (fails above 29 MB uncompressed)
+python3 build/package_skill.py skills/mtg dist/mtg-skill-dev-en.zip --max-mb 29
 ```
 
 ## Releasing
