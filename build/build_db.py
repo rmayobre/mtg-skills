@@ -14,8 +14,12 @@ The trim works by language:
 So `--languages en` (the default) keeps English printings and drops every
 translation. Adding a language later is `--languages en,de`.
 
+Claude skills have a 30 MB limit on their uncompressed contents, so the release
+ships the database xz-compressed (`--xz`). The skill's query script unpacks it
+to a temp folder on first use.
+
 Usage:
-  python3 build/build_db.py --out skills/mtg/data/mtg.sqlite
+  python3 build/build_db.py --out dist/mtg.sqlite --xz skills/mtg/data/mtg.sqlite.xz
   python3 build/build_db.py --input AllPrintings.json.xz --languages en,ja --out ...
 """
 
@@ -34,7 +38,7 @@ import urllib.request
 from pathlib import Path
 
 ALL_PRINTINGS_URL = "https://mtgjson.com/api/v5/AllPrintings.json.xz"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # Short codes (Scryfall style) -> MTGJSON language names.
 LANGUAGES = {
@@ -58,6 +62,12 @@ LANGUAGES = {
     "qya": "Quenya",
 }
 
+# Legality status is stored as a small integer; the `legalities` view decodes it.
+STATUS_CODES = {"Legal": 1, "Restricted": 2, "Banned": 3}
+
+# Base tables use integer card ids to keep the file small. Views with the
+# readable column names (legalities, rulings, printings, foreign_names) sit on
+# top for queries; they take no space.
 SCHEMA = """
 CREATE TABLE meta (
     key   TEXT PRIMARY KEY,
@@ -76,9 +86,16 @@ CREATE TABLE sets (
     is_online_only  INTEGER NOT NULL DEFAULT 0
 );
 
+-- One row per unique Oracle card name.
+CREATE TABLE card_names (
+    id    INTEGER PRIMARY KEY,
+    name  TEXT NOT NULL UNIQUE
+);
+
 -- One row per card face of each unique Oracle card.
 CREATE TABLE cards (
     id               INTEGER PRIMARY KEY,
+    card_id          INTEGER NOT NULL REFERENCES card_names (id),
     name             TEXT NOT NULL,   -- full name, e.g. 'Fire // Ice'
     face_name        TEXT,            -- face name for multi-face cards, else NULL
     side             TEXT,            -- 'a', 'b', ... for multi-face cards
@@ -110,24 +127,28 @@ CREATE TABLE cards (
     UNIQUE (name, face_name)
 );
 
-CREATE TABLE legalities (
-    name    TEXT NOT NULL,   -- cards.name
-    format  TEXT NOT NULL,
-    status  TEXT NOT NULL,   -- Legal | Banned | Restricted | Not Legal
-    PRIMARY KEY (name, format)
-) WITHOUT ROWID;
-
-CREATE TABLE rulings (
-    name  TEXT NOT NULL,     -- cards.name
-    date  TEXT,
-    text  TEXT NOT NULL
+CREATE TABLE formats (
+    id    INTEGER PRIMARY KEY,
+    name  TEXT NOT NULL UNIQUE
 );
 
--- One row per printing (per face) in a kept language.
-CREATE TABLE printings (
-    uuid           TEXT PRIMARY KEY,
-    name           TEXT NOT NULL,   -- cards.name
-    face_name      TEXT,
+CREATE TABLE card_legality (
+    card_id    INTEGER NOT NULL,
+    format_id  INTEGER NOT NULL,
+    status     INTEGER NOT NULL,      -- 1 Legal, 2 Restricted, 3 Banned
+    PRIMARY KEY (card_id, format_id)
+) WITHOUT ROWID;
+
+CREATE TABLE card_ruling (
+    card_id  INTEGER NOT NULL,
+    date     TEXT,
+    text     TEXT NOT NULL
+);
+
+-- One row per printing in a kept language. Multi-face cards get one row, for the front face.
+CREATE TABLE printing (
+    id             INTEGER PRIMARY KEY,
+    card_id        INTEGER NOT NULL,
     set_code       TEXT NOT NULL,
     number         TEXT,
     rarity         TEXT,
@@ -142,27 +163,47 @@ CREATE TABLE printings (
     is_online_only INTEGER NOT NULL DEFAULT 0,
     scryfall_id    TEXT,
     multiverse_id  TEXT
-) WITHOUT ROWID;
+);
 
 -- Translations for selected non-English languages (empty for an English-only build).
-CREATE TABLE foreign_names (
-    name        TEXT NOT NULL,      -- cards.name
-    face_name   TEXT,
-    language    TEXT NOT NULL,
+CREATE TABLE card_foreign (
+    card_id      INTEGER NOT NULL,
+    face_name    TEXT,
+    language     TEXT NOT NULL,
     foreign_name TEXT,
-    text        TEXT,
-    type_line   TEXT,
-    UNIQUE (name, face_name, language)
+    text         TEXT,
+    type_line    TEXT,
+    UNIQUE (card_id, face_name, language)
 );
+
+CREATE VIEW legalities AS
+    SELECT n.name, f.name AS format,
+           CASE l.status WHEN 1 THEN 'Legal' WHEN 2 THEN 'Restricted' ELSE 'Banned' END AS status
+    FROM card_legality l
+    JOIN card_names n ON n.id = l.card_id
+    JOIN formats f ON f.id = l.format_id;
+
+CREATE VIEW rulings AS
+    SELECT n.name, r.date, r.text
+    FROM card_ruling r JOIN card_names n ON n.id = r.card_id;
+
+CREATE VIEW printings AS
+    SELECT n.name, p.*
+    FROM printing p JOIN card_names n ON n.id = p.card_id;
+
+CREATE VIEW foreign_names AS
+    SELECT n.name, f.face_name, f.language, f.foreign_name, f.text, f.type_line
+    FROM card_foreign f JOIN card_names n ON n.id = f.card_id;
 """
 
 INDEXES = """
-CREATE INDEX idx_cards_name_nocase ON cards (name COLLATE NOCASE);
+CREATE INDEX idx_card_names_nocase ON card_names (name COLLATE NOCASE);
+CREATE INDEX idx_cards_card_id ON cards (card_id);
 CREATE INDEX idx_cards_face_nocase ON cards (face_name COLLATE NOCASE);
-CREATE INDEX idx_rulings_name ON rulings (name);
-CREATE INDEX idx_printings_name ON printings (name);
-CREATE INDEX idx_printings_set ON printings (set_code);
-CREATE INDEX idx_foreign_name ON foreign_names (foreign_name COLLATE NOCASE);
+CREATE INDEX idx_ruling_card ON card_ruling (card_id);
+CREATE INDEX idx_printing_card ON printing (card_id);
+CREATE INDEX idx_printing_set ON printing (set_code);
+CREATE INDEX idx_foreign_name ON card_foreign (foreign_name COLLATE NOCASE);
 """
 
 COLOR_ORDER = "WUBRG"
@@ -217,6 +258,13 @@ def load_json(path: Path) -> dict:
         return json.load(fh)
 
 
+def compress_xz(src: Path, dest: Path) -> None:
+    """xz-compress src to dest. preset 9 + extreme gives the smallest file."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with open(src, "rb") as fin, lzma.open(dest, "wb", preset=9 | lzma.PRESET_EXTREME) as fout:
+        shutil.copyfileobj(fin, fout, length=1 << 20)
+
+
 def build(all_printings: dict, languages: list[str], out_path: Path) -> dict:
     """Write the trimmed database. Returns row counts."""
     keep_langs = set(languages)
@@ -232,11 +280,12 @@ def build(all_printings: dict, languages: list[str], out_path: Path) -> dict:
     # Newest sets first so Oracle fields like edhrecRank come from the latest printing.
     ordered = sorted(sets.values(), key=lambda s: s.get("releaseDate") or "", reverse=True)
 
-    seen_faces: set[tuple[str, str | None]] = set()
-    seen_names: set[str] = set()
-    seen_rulings: set[tuple[str, str, str]] = set()
-    seen_foreign: set[tuple[str, str | None, str]] = set()
-    kept_sets: set[str] = set()
+    card_ids: dict[str, int] = {}       # card name -> card_names.id
+    format_ids: dict[str, int] = {}     # format name -> formats.id
+    seen_faces: set = set()
+    seen_rulings: set = set()
+    seen_foreign: set = set()
+    kept_sets: set = set()
 
     card_rows, legal_rows, ruling_rows, printing_rows, foreign_rows = [], [], [], [], []
 
@@ -246,10 +295,17 @@ def build(all_printings: dict, languages: list[str], out_path: Path) -> dict:
             face = c.get("faceName")
             lang = c.get("language", "English")
 
-            if lang in keep_langs:
+            new_name = name not in card_ids
+            if new_name:
+                card_ids[name] = len(card_ids) + 1
+            cid = card_ids[name]
+
+            # Back faces repeat the printing of the front face, so keep only one row.
+            is_front = c.get("side") in (None, "a")
+            if lang in keep_langs and is_front:
                 ids = c.get("identifiers", {})
                 printing_rows.append((
-                    c["uuid"], name, face, s["code"], c.get("number"), c.get("rarity"),
+                    cid, s["code"], c.get("number"), c.get("rarity"),
                     c.get("artist"), c.get("flavorText"), lang,
                     joined(c.get("finishes"), ","), joined(c.get("availability"), ","),
                     c.get("borderColor"), c.get("frameVersion"),
@@ -262,7 +318,7 @@ def build(all_printings: dict, languages: list[str], out_path: Path) -> dict:
                 seen_faces.add((name, face))
                 lead = c.get("leadershipSkills") or {}
                 card_rows.append((
-                    name, face, c.get("side"), c.get("layout"), c.get("manaCost"),
+                    cid, name, face, c.get("side"), c.get("layout"), c.get("manaCost"),
                     c.get("manaValue", c.get("convertedManaCost")),
                     colors_str(c.get("colors")), colors_str(c.get("colorIdentity")),
                     colors_str(c.get("colorIndicator")), c.get("type"),
@@ -276,13 +332,17 @@ def build(all_printings: dict, languages: list[str], out_path: Path) -> dict:
                     c.get("identifiers", {}).get("scryfallOracleId"),
                 ))
 
-            if name not in seen_names:
-                seen_names.add(name)
+            if new_name:
                 for fmt, status in (c.get("legalities") or {}).items():
-                    legal_rows.append((name, fmt, status))
+                    code = STATUS_CODES.get(status)
+                    if code is None:  # "Not Legal" or unknown: absence means not legal
+                        continue
+                    if fmt not in format_ids:
+                        format_ids[fmt] = len(format_ids) + 1
+                    legal_rows.append((cid, format_ids[fmt], code))
 
             for r in c.get("rulings") or []:
-                key = (name, r.get("date"), r.get("text"))
+                key = (cid, r.get("date"), r.get("text"))
                 if key not in seen_rulings:
                     seen_rulings.add(key)
                     ruling_rows.append(key)
@@ -291,12 +351,12 @@ def build(all_printings: dict, languages: list[str], out_path: Path) -> dict:
                 flang = f.get("language")
                 if flang not in foreign_langs:
                     continue
-                key = (name, face, flang)
+                key = (cid, face, flang)
                 if key in seen_foreign:
                     continue
                 seen_foreign.add(key)
                 foreign_rows.append((
-                    name, face, flang, f.get("faceName") or f.get("name"),
+                    cid, face, flang, f.get("faceName") or f.get("name"),
                     f.get("text"), f.get("type"),
                 ))
 
@@ -311,20 +371,29 @@ def build(all_printings: dict, languages: list[str], out_path: Path) -> dict:
     ]
 
     db.executemany("INSERT INTO sets VALUES (?,?,?,?,?,?,?,?,?)", set_rows)
+    db.executemany("INSERT INTO card_names (id, name) VALUES (?, ?)",
+                   [(i, n) for n, i in card_ids.items()])
     db.executemany(
-        "INSERT INTO cards (name, face_name, side, layout, mana_cost, mana_value, colors,"
+        "INSERT INTO cards (card_id, name, face_name, side, layout, mana_cost, mana_value, colors,"
         " color_identity, color_indicator, type_line, supertypes, types, subtypes, text,"
         " power, toughness, loyalty, defense, hand, life, keywords, is_reserved, is_funny,"
         " can_be_commander, can_be_brawl_commander, edhrec_rank, first_printing, oracle_id)"
-        " VALUES (" + ",".join("?" * 28) + ")",
+        " VALUES (" + ",".join("?" * 29) + ")",
         card_rows,
     )
-    db.executemany("INSERT INTO legalities VALUES (?,?,?)", legal_rows)
-    db.executemany("INSERT INTO rulings VALUES (?,?,?)", ruling_rows)
+    db.executemany("INSERT INTO formats (id, name) VALUES (?, ?)",
+                   [(i, n) for n, i in format_ids.items()])
+    db.executemany("INSERT INTO card_legality VALUES (?,?,?)", legal_rows)
+    db.executemany("INSERT INTO card_ruling VALUES (?,?,?)", ruling_rows)
+    # Sorting by card keeps a card's printings on neighbouring pages (faster lookups, better compression).
+    printing_rows.sort(key=lambda r: (r[0], r[1], r[2] or ""))
     db.executemany(
-        "INSERT OR IGNORE INTO printings VALUES (" + ",".join("?" * 17) + ")", printing_rows
+        "INSERT INTO printing (card_id, set_code, number, rarity, artist, flavor_text, language,"
+        " finishes, availability, border_color, frame_version, is_promo, is_online_only,"
+        " scryfall_id, multiverse_id) VALUES (" + ",".join("?" * 15) + ")",
+        printing_rows,
     )
-    db.executemany("INSERT INTO foreign_names VALUES (?,?,?,?,?,?)", foreign_rows)
+    db.executemany("INSERT INTO card_foreign VALUES (?,?,?,?,?,?)", foreign_rows)
     db.executescript(INDEXES)
 
     src_meta = all_printings.get("meta", {})
@@ -342,7 +411,8 @@ def build(all_printings: dict, languages: list[str], out_path: Path) -> dict:
 
     return {
         "sets": len(set_rows),
-        "cards": len(card_rows),
+        "cards": len(card_ids),
+        "card_faces": len(card_rows),
         "legalities": len(legal_rows),
         "rulings": len(ruling_rows),
         "printings": len(printing_rows),
@@ -350,9 +420,23 @@ def build(all_printings: dict, languages: list[str], out_path: Path) -> dict:
     }
 
 
+def table_sizes(path: Path) -> list:
+    """Bytes used per table/index, if this SQLite build has the dbstat table."""
+    db = sqlite3.connect(path)
+    try:
+        return db.execute(
+            "SELECT name, sum(pgsize) FROM dbstat GROUP BY name ORDER BY 2 DESC"
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        db.close()
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True, help="Output SQLite path")
+    ap.add_argument("--xz", type=Path, help="Also write an xz-compressed copy here (what the skill ships)")
     ap.add_argument("--input", type=Path, help="Local AllPrintings.json(.xz); downloaded if omitted")
     ap.add_argument("--url", default=ALL_PRINTINGS_URL, help="Download URL for AllPrintings.json.xz")
     ap.add_argument(
@@ -371,12 +455,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Loading {src}", file=sys.stderr)
         data = load_json(src)
         counts = build(data, languages, args.out)
+        del data
 
-    size_mb = args.out.stat().st_size / 1e6
     print(f"Languages: {', '.join(languages)}")
     for k, v in counts.items():
         print(f"{k}: {v}")
-    print(f"Database size: {size_mb:.1f} MB ({args.out})")
+    print(f"Database size: {args.out.stat().st_size / 1e6:.1f} MB ({args.out})")
+    sizes = table_sizes(args.out)
+    if sizes:
+        print("Largest tables/indexes:")
+        for name, size in sizes[:8]:
+            print(f"  {name}: {size / 1e6:.1f} MB")
+    if args.xz:
+        compress_xz(args.out, args.xz)
+        print(f"Compressed size: {args.xz.stat().st_size / 1e6:.1f} MB ({args.xz})")
     return 0
 
 

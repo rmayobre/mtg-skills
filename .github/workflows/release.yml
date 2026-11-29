@@ -28,6 +28,11 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    # Explicit bash turns on pipefail, so a failing command piped into tee still fails the step.
+    shell: bash
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
@@ -57,9 +62,13 @@ jobs:
           python-version: "3.12"
 
       - name: Download MTGJSON and build trimmed database
-        run: python build/build_db.py --languages "$LANGUAGES" --out skills/mtg/data/mtg.sqlite | tee build-report.txt
+        # The skill ships only the .xz copy; Claude's 30 MB limit is on uncompressed skill contents.
+        run: |
+          python build/build_db.py --languages "$LANGUAGES" \
+            --out dist/mtg.sqlite --xz skills/mtg/data/mtg.sqlite.xz | tee build-report.txt
 
       - name: Smoke test the built database
+        # Uses the shipped .xz, so this also checks first-run unpacking.
         run: |
           python skills/mtg/scripts/mtg.py info
           python skills/mtg/scripts/mtg.py card "Lightning Bolt"
@@ -71,7 +80,8 @@ jobs:
           lang_slug="$(echo "$LANGUAGES" | tr -d ' ' | tr ',' '-')"
           version="${TAG:-dev-${GITHUB_SHA::7}}"
           zip="dist/mtg-skill-${version}-${lang_slug}.zip"
-          python build/package_skill.py skills/mtg "$zip"
+          # Fails the build if the unzipped skill would be over 29 MB (limit is 30 MB).
+          python build/package_skill.py skills/mtg "$zip" --max-mb 29 | tee -a build-report.txt
           echo "zip=$zip" >> "$GITHUB_OUTPUT"
           {
             echo "## Skill build"

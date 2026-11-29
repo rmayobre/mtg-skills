@@ -6,7 +6,9 @@ description: Look up Magic the Gathering cards (Oracle text, types, mana costs, 
 # Magic: The Gathering card data
 
 This skill ships an offline SQLite database built from [MTGJSON](https://mtgjson.com)
-at `data/mtg.sqlite`, plus a query CLI at `scripts/mtg.py`. It needs no network
+at `data/mtg.sqlite.xz`, plus a query CLI at `scripts/mtg.py`. The first command
+unpacks the database to a temp folder (a few seconds, prints a note); later
+commands reuse it. It needs no network
 access and has no rate limits, so prefer it over web searches or card APIs for
 card facts. Use only the Python standard library to run it.
 

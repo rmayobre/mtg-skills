@@ -1,8 +1,14 @@
-# `data/mtg.sqlite` schema
+# Card database schema
 
-Built by `build/build_db.py` from MTGJSON `AllPrintings`. Card names join
-everything: `cards.name` is the full name (`Fire // Ice` for split/MDFC cards),
-and `legalities`, `rulings`, `printings`, and `foreign_names` refer to it.
+Built by `build/build_db.py` from MTGJSON `AllPrintings`; shipped as
+`data/mtg.sqlite.xz` and unpacked by `scripts/mtg.py`. Query it with
+`python3 scripts/mtg.py sql "..."`.
+
+To keep the file small, the base tables use integer card ids. **Query the
+views** `legalities`, `rulings`, `printings`, and `foreign_names`: they add the
+card `name` column so you can filter and join by name. `cards.name` is the full
+name (`Fire // Ice` for split/MDFC cards), and every view's `name` matches it.
+`card_names` has one row per card (`id`, `name`); `cards.card_id` points to it.
 
 ## Tables
 
@@ -26,13 +32,16 @@ and `legalities`, `rulings`, `printings`, and `foreign_names` refer to it.
 | `first_printing` | Set code. |
 | `oracle_id` | Scryfall Oracle ID. |
 
-### `legalities` — (`name`, `format`, `status`)
+### `legalities` view — (`name`, `format`, `status`)
 `status` is `Legal`, `Banned`, or `Restricted`. A missing row means not legal.
+Base tables: `card_legality` (`card_id`, `format_id`, `status` 1/2/3) and `formats`.
 
-### `rulings` — (`name`, `date`, `text`)
+### `rulings` view — (`name`, `date`, `text`)
+Base table: `card_ruling`.
 
-### `printings` — one row per printing per face, in the built languages
-`uuid` (MTGJSON), `name`, `face_name`, `set_code`, `number`, `rarity`
+### `printings` view — one row per printing, in the built languages
+Multi-face cards have one row per printing (the front face). Columns: `name`,
+`id`, `card_id`, `set_code`, `number`, `rarity`
 (`common`, `uncommon`, `rare`, `mythic`, `special`, `bonus`), `artist`,
 `flavor_text`, `language`, `finishes` (`nonfoil,foil,etched`), `availability`
 (`paper,mtgo,arena`), `border_color`, `frame_version`, `is_promo`,
@@ -43,9 +52,9 @@ and `legalities`, `rulings`, `printings`, and `foreign_names` refer to it.
 `promo`, ...), `release_date` (YYYY-MM-DD), `block`, `parent_code`,
 `base_set_size`, `total_set_size`, `is_online_only`.
 
-### `foreign_names` — translations for non-English built languages
+### `foreign_names` view — translations for non-English built languages
 `name`, `face_name`, `language`, `foreign_name`, `text`, `type_line`.
-Empty in an English-only build.
+Empty in an English-only build. Base table: `card_foreign`.
 
 ### `meta` — key/value
 `schema_version`, `languages`, `mtgjson_version`, `mtgjson_date`, `built_at`.
