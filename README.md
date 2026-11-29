@@ -18,10 +18,42 @@ What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
 
 ### Install
 
-1. Download `mtg-skill-<version>-en.zip` from the [latest release](../../releases/latest).
-2. In Claude, open **Settings > Capabilities > Skills** and upload the zip.
+The card database only ships in the release zip. It is not committed to this repo.
 
-The card database is only in the release zip. It is not committed to this repo.
+#### Claude (claude.ai web, desktop, and mobile apps)
+
+1. Open the [latest release](../../releases/latest) and download
+   `mtg-skill-<version>-en.zip` from **Assets**. Don't unzip it.
+2. In Claude, open **Settings > Capabilities** and turn on **Code execution and
+   file creation**. Skills need it, because the skill runs a Python script.
+3. In the same **Skills** section, choose **Upload skill** and pick the zip.
+4. Make sure the `mtg` skill is toggled on.
+5. Check it works: start a new chat and ask something like
+   *"What does Lightning Bolt do, and is it legal in Pauper?"*. Claude should run
+   the skill's script instead of answering from memory.
+
+Skill settings move around in the app from time to time. If you can't find the
+section above, search Claude's help center for "skills".
+
+#### Claude Code
+
+Unzip the release into your skills folder:
+
+```bash
+# Personal skill, available in every project
+unzip mtg-skill-<version>-en.zip -d ~/.claude/skills/
+
+# Or for a single project
+unzip mtg-skill-<version>-en.zip -d .claude/skills/
+```
+
+You should end up with `~/.claude/skills/mtg/SKILL.md`. Restart Claude Code to pick it up.
+
+#### Updating
+
+Each release is built from the newest MTGJSON data. To update, delete the old `mtg`
+skill and install the new zip the same way. To see which data a build has, ask
+Claude to run `python3 scripts/mtg.py info` from the skill.
 
 ### Build it yourself
 
