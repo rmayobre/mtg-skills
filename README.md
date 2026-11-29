@@ -26,14 +26,11 @@ The card database only ships in the release zip. It is not committed to this rep
    `mtg-skill-<version>-en.zip` from **Assets**. Don't unzip it.
 2. In Claude, open **Settings > Capabilities** and turn on **Code execution and
    file creation**. Skills need it, because the skill runs a Python script.
-3. In the same **Skills** section, choose **Upload skill** and pick the zip.
-4. Make sure the `mtg` skill is toggled on.
-5. Check it works: start a new chat and ask something like
+3. Open **Customize > Skills** ([claude.ai/customize/skills](https://claude.ai/customize/skills)),
+   upload the zip, and make sure the `mtg` skill is toggled on.
+4. Check it works: start a new chat and ask something like
    *"What does Lightning Bolt do, and is it legal in Pauper?"*. Claude should run
    the skill's script instead of answering from memory.
-
-Skill settings move around in the app from time to time. If you can't find the
-section above, search Claude's help center for "skills".
 
 #### Claude Code
 
