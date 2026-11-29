@@ -13,6 +13,8 @@ Commands:
   deck FILE            Check a decklist: counts, legality, color identity, curve
   sql QUERY            Run a read-only SQL query (see references/schema.md)
   info                 Database build info (MTGJSON version, languages)
+  rules [NUMBER|WORDS] Comprehensive Rules: a rule by number (903.4) or a keyword search
+  glossary TERM        Comprehensive Rules glossary entry
 
 Online (need network; see online.py):
   scryfall QUERY       Scryfall search syntax, incl. function tags (otag:ramp)
@@ -39,11 +41,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import online  # noqa: E402  (sibling module, stdlib only)
+import rules as cr  # noqa: E402  (sibling module: Comprehensive Rules parser)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DEFAULT_DB = DATA_DIR / "mtg.sqlite"
 # Releases ship the database xz-compressed to stay under the skill size limit.
 DEFAULT_DB_XZ = DATA_DIR / "mtg.sqlite.xz"
+# Comprehensive Rules TXT from Wizards, added by the release build (build/fetch_rules.py).
+DEFAULT_RULES = DATA_DIR / "rules.txt"
 
 COLOR_ORDER = "WUBRG"
 COLOR_WORDS = {
@@ -639,6 +644,10 @@ def cmd_info(conn, args):
     meta = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM meta")}
     for table in ("card_names", "cards", "printing", "sets", "card_ruling", "card_foreign"):
         meta[f"{table}_rows"] = conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+    try:
+        meta["comprehensive_rules_effective"] = load_rules(args.rules).effective or "unknown"
+    except UsageError:
+        meta["comprehensive_rules_effective"] = "not bundled"
     emit(args, meta, "\n".join(f"{k}: {v}" for k, v in meta.items()))
 
 
@@ -749,12 +758,89 @@ def cmd_combos(conn, args):
 ONLINE_COMMANDS = {"scryfall", "price", "combos"}
 
 
+# ------------------------------------------------------------- rules commands
+
+def load_rules(path: str | None) -> cr.Rules:
+    explicit = path or os.environ.get("MTG_RULES")
+    rules_path = Path(explicit) if explicit else DEFAULT_RULES
+    if not rules_path.exists():
+        raise UsageError(
+            f"Comprehensive Rules not found at {rules_path}. Release zips include data/rules.txt; "
+            "for a local build run build/fetch_rules.py."
+        )
+    try:
+        return cr.load(rules_path)
+    except ValueError as e:
+        raise UsageError(f"{rules_path}: {e}")
+
+
+def format_rule(e: dict) -> str:
+    # Rules print as "903.4. Text" (as in the document), subrules as "903.4a Text".
+    sep = "" if e["kind"] == "subrule" else "."
+    body = e["text"].replace("\n", "\n    ")
+    return f"{e['number']}{sep} {body}"
+
+
+def cmd_rules(conn, args):
+    rules = load_rules(args.rules)
+    query = " ".join(args.query).strip()
+    header = f"Comprehensive Rules (effective {rules.effective or 'date unknown'})"
+
+    if not query:
+        # Table of contents: chapters and sections, to find where to look.
+        toc = [e for e in rules.entries if e["kind"] in ("chapter", "section")]
+        lines = [header, ""] + [("" if e["kind"] == "chapter" else "  ") + format_rule(e) for e in toc]
+        lines.append(f"\nGlossary: {len(rules.glossary)} terms (use the glossary command)")
+        emit(args, {"effective": rules.effective, "contents": toc}, "\n".join(lines))
+        return
+
+    if cr.looks_like_number(query):
+        found = rules.lookup(query)
+        if not found:
+            number = cr.normalize_number(query)
+            close = difflib.get_close_matches(number, list(rules.by_number), n=5, cutoff=0.6)
+            hint = f" Nearby: {', '.join(close)}" if close else ""
+            raise UsageError(f"No rule {number} in the rules effective {rules.effective}.{hint}")
+        emit(args, {"effective": rules.effective, "rules": found},
+             header + "\n\n" + "\n\n".join(format_rule(e) for e in found))
+        return
+
+    # Only exact or containing matches here; close spellings are noise next to search results.
+    terms = rules.find_terms(query, fuzzy=False)[:3]
+    found = rules.search(query, args.limit)
+    lines = [header]
+    for g in terms:
+        lines += ["", f"Glossary: {g['term']}", "    " + g["text"].replace("\n", "\n    ")]
+    lines.append("")
+    if found:
+        lines.append(f"Rules containing all of: {query}")
+        lines += ["", "\n\n".join(format_rule(e) for e in found)]
+        if len(found) == args.limit:
+            lines.append(f"\n(showing first {args.limit}; raise --limit or add words to narrow it)")
+    else:
+        lines.append(f"No rule contains all of: {query}. Try fewer or different words.")
+    emit(args, {"effective": rules.effective, "glossary": terms, "rules": found}, "\n".join(lines))
+
+
+def cmd_glossary(conn, args):
+    rules = load_rules(args.rules)
+    query = " ".join(args.term)
+    found = rules.find_terms(query)
+    if not found:
+        found = rules.search_glossary(query)
+    if not found:
+        raise UsageError(f"No glossary term matches {query!r}. Try: rules {query}")
+    text = "\n\n".join(f"{g['term']}\n    " + g["text"].replace("\n", "\n    ") for g in found)
+    emit(args, {"effective": rules.effective, "glossary": found}, text)
+
+
 # -------------------------------------------------------------------------- cli
 
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--json", action="store_true", help="Output JSON")
     common.add_argument("--db", help="Path to mtg.sqlite (default: ../data/mtg.sqlite or $MTG_DB)")
+    common.add_argument("--rules", help="Path to the Comprehensive Rules TXT (default: ../data/rules.txt or $MTG_RULES)")
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                  parents=[common])
@@ -845,6 +931,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--commander", action="append", help="Commander name (if not in the list)")
     p.add_argument("--limit", type=int, default=10)
     p.set_defaults(func=cmd_combos)
+
+    # Rules commands read data/rules.txt and do not need the card database.
+    p = sub.add_parser("rules", parents=[common], help="Comprehensive Rules by number or keyword",
+                       description="With a number (903.4, 702.19b, 903, 9) prints that rule and the rules "
+                                   "under it. With words, lists rules containing all of them, plus any "
+                                   "matching glossary term. With nothing, prints the table of contents.")
+    p.add_argument("query", nargs="*")
+    p.add_argument("--limit", type=int, default=15, help="Max keyword search results")
+    p.set_defaults(func=cmd_rules, needs_db=False)
+
+    p = sub.add_parser("glossary", parents=[common], help="Comprehensive Rules glossary term")
+    p.add_argument("term", nargs="+")
+    p.set_defaults(func=cmd_glossary, needs_db=False)
     return ap
 
 
@@ -858,7 +957,8 @@ def main(argv: list[str] | None = None) -> int:
                 conn = connect(args.db)
             except UsageError:
                 conn = None
-        else:
+        elif getattr(args, "needs_db", True):
+            # Rules commands set needs_db=False: they read data/rules.txt only.
             conn = connect(args.db)
         args.func(conn, args)
     except online.OnlineError as e:

@@ -1,0 +1,85 @@
+Magic: The Gathering Comprehensive Rules
+
+These rules are effective as of November 6, 2026.
+
+Introduction
+
+This document is the ultimate authority for Magic: The Gathering competitive game play. (Hand-made, abbreviated test fixture.)
+
+Contents
+
+1. Game Concepts
+100. General
+
+7. Additional Rules
+702. Keyword Abilities
+
+9. Casual Variants
+903. Commander
+
+Glossary
+
+Credits
+
+1. Game Concepts
+
+100. General
+
+100.1. These Magic rules apply to any Magic game with two or more players, including two-player games and multiplayer games.
+
+100.1a A two-player game is a game that begins with only two players.
+
+100.1b A multiplayer game is a game that begins with more than two players. See section 8, “Multiplayer Rules.”
+
+100.2. To play, each player needs their own deck of traditional Magic cards, small items to represent any tokens and counters, and some way to clearly track life totals.
+
+7. Additional Rules
+
+702. Keyword Abilities
+
+702.19. Trample
+
+702.19a Trample is a static ability that modifies the rules for assigning an attacking creature’s combat damage.
+
+702.19b The controller of an attacking creature with trample first assigns damage to the creature(s) blocking it. Once all those blocking creatures are assigned lethal damage, any excess damage is assigned as its controller chooses among those blocking creatures and the player, planeswalker, or battle the creature is attacking.
+Example: A 6/6 green creature with trample is blocked by a 2/2 creature. The attacking creature’s controller can assign 2 damage to the blocker and 4 damage to the player.
+
+9. Casual Variants
+
+903. Commander
+
+903.1. In the Commander variant, each deck is led by a legendary creature designated as that deck’s commander.
+
+903.4. The Commander variant uses color identity to determine what cards can be in a deck with a certain commander. The color identity of a card is the color or colors of any mana symbols in that card’s mana cost or rules text, plus any colors defined by its characteristic-defining abilities or color indicator.
+
+903.4a Color identity is established before the game begins, and doesn’t change during the game.
+
+903.4b Reminder text is ignored when determining a card’s color identity.
+
+903.5. Each Commander deck is subject to the following deck construction rules.
+
+903.5a Each deck must contain exactly 100 cards, including its commander.
+
+903.10. A player that’s been dealt 21 or more combat damage by the same commander over the course of the game loses the game.
+
+903.10a Commander damage is tracked separately for each commander.
+
+Glossary
+
+Ability
+1. Text on an object that explains what that object does or can do.
+2. An activated or triggered ability on the stack. This kind of ability is an object.
+See rule 113, “Abilities,” and section 6, “Spells, Abilities, and Effects.”
+
+Color Identity
+The combined colors of the mana symbols in a card’s mana cost and rules text, plus any colors defined by its characteristic-defining abilities or color indicator. See rule 903.4.
+
+Commander
+A designation given to one legendary creature card in each deck in the Commander casual variant. See rule 903, “Commander.”
+
+Trample
+A keyword ability that modifies how a creature assigns combat damage. See rule 702.19, “Trample.”
+
+Credits
+
+Magic: The Gathering Original Game Design: Richard Garfield

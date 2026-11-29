@@ -1,6 +1,6 @@
 ---
 name: mtg
-description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets) and help build or check decks, using a bundled offline MTGJSON database, plus optional online lookups for card prices and images, Scryfall function tags (otag:ramp), and Commander Spellbook combos. Use whenever the user asks about MTG cards, sets, formats, banlists, prices, combos, or deckbuilding.
+description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the bundled Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), and help build or check decks, using offline data, plus optional online lookups for card prices and images, Scryfall function tags (otag:ramp), and Commander Spellbook combos. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, or deckbuilding.
 ---
 
 # Magic: The Gathering card data
@@ -63,6 +63,34 @@ Un-set (silver border / acorn) cards are hidden unless `--include-funny`.
 pass `--commander NAME`. Use `-` as the file to read from stdin. With `--format` it
 reports banned/not-legal cards, copy limits (basic lands and "any number" cards
 are allowed), deck size, sideboard size, and commander color identity.
+
+## Rules questions
+
+The release also bundles the official Comprehensive Rules as `data/rules.txt`.
+Answer rules questions from it, not from memory, and cite rule numbers.
+
+```bash
+python3 scripts/mtg.py rules 903.4          # a rule and its subrules (903.4a, 903.4b, ...)
+python3 scripts/mtg.py rules 702.19b        # one subrule
+python3 scripts/mtg.py rules 903            # a whole section (Commander); 9 lists chapter 9's sections
+python3 scripts/mtg.py rules commander damage   # rules containing all the words, plus glossary matches
+python3 scripts/mtg.py rules                # table of contents with the effective date
+python3 scripts/mtg.py glossary "first strike"  # glossary definition
+```
+
+1. For a card interaction, read each card's Oracle text and rulings first
+   (`card NAME --rulings`). Card rulings often answer the question directly.
+2. Find the governing rules with a keyword search, then read them in full by
+   number. Follow "See rule ..." references the text points to.
+3. Answer with the rule numbers you relied on (e.g. "per 702.19b"). Say which
+   rules version you used if timing matters (`rules` prints the effective date).
+
+Useful sections: 1xx game concepts, 3xx card types, 5xx turn structure,
+6xx spells/abilities/effects (601 casting, 603 triggers, 613 layers, 614-616
+replacement effects), 702 keyword abilities, 704 state-based actions, 8xx
+multiplayer, 903 Commander, 9xx other casual variants. Tournament policy
+(deck registration, penalties) is in the Magic Tournament Rules, which are not
+bundled.
 
 ## Deckbuilding workflow
 

@@ -24,6 +24,10 @@ on:
         description: "Existing tag to publish a release for (leave empty for a build-only run)"
         default: ""
         required: false
+      rules_url:
+        description: "Comprehensive Rules TXT URL (leave empty to find the latest on magic.wizards.com/en/rules)"
+        default: ""
+        required: false
 
 permissions:
   contents: read
@@ -67,12 +71,24 @@ jobs:
           python build/build_db.py --languages "$LANGUAGES" \
             --out dist/mtg.sqlite --xz skills/mtg/data/mtg.sqlite.xz | tee build-report.txt
 
+      - name: Download the latest Comprehensive Rules
+        # The filename changes with every rules update, so fetch_rules.py reads the
+        # rules page for the current TXT link unless a URL is given.
+        env:
+          RULES_URL: ${{ inputs.rules_url }}
+        run: |
+          python build/fetch_rules.py --out skills/mtg/data/rules.txt ${RULES_URL:+--url "$RULES_URL"} \
+            | tee -a build-report.txt
+
       - name: Smoke test the built database
         # Uses the shipped .xz, so this also checks first-run unpacking.
         run: |
           python skills/mtg/scripts/mtg.py info
           python skills/mtg/scripts/mtg.py card "Lightning Bolt"
           python skills/mtg/scripts/mtg.py search --commander --identity '<=WU' --limit 5
+          python skills/mtg/scripts/mtg.py rules 903.4
+          python skills/mtg/scripts/mtg.py rules commander damage --limit 3
+          python skills/mtg/scripts/mtg.py glossary trample
 
       - name: Package skill
         id: package
@@ -105,7 +121,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ZIP: ${{ steps.package.outputs.zip }}
         run: |
-          notes="Claude skill for Magic: The Gathering with bundled MTGJSON data (languages: $LANGUAGES).
+          notes="Claude skill for Magic: The Gathering with bundled MTGJSON data (languages: $LANGUAGES) and the Comprehensive Rules.
 
           Upload the zip in Claude under Settings > Capabilities > Skills.
 
