@@ -5,6 +5,10 @@ name: Build and release skill
 #   other languages or to publish a release for an existing tag.
 # - Pull requests that touch the build or the skill run a dry build and upload
 #   the zip as a workflow artifact, without publishing anything.
+# - Every Monday (and on a manual run with "refresh" ticked) it rebuilds from the
+#   latest MTGJSON data and Comprehensive Rules, compares banlists, sets, and
+#   rules with the latest release (build/data_fingerprint.py), and publishes the
+#   next patch version (v1.0.4 -> v1.0.5) only if something changed.
 
 on:
   push:
@@ -14,8 +18,15 @@ on:
       - "build/**"
       - "skills/**"
       - ".github/workflows/release.yml"
+  schedule:
+    # Mondays 09:17 UTC. Off the hour because scheduled runs at :00 are often delayed.
+    - cron: "17 9 * * 1"
   workflow_dispatch:
     inputs:
+      refresh:
+        description: "Weekly refresh: publish the next patch version only if banlists, sets, or rules changed (ignores tag)"
+        type: boolean
+        default: false
       languages:
         description: "Comma separated language codes to keep (e.g. en or en,de,ja)"
         default: "en"
@@ -59,6 +70,7 @@ jobs:
     env:
       LANGUAGES: ${{ inputs.languages || 'en' }}
       TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+      REFRESH: ${{ github.event_name == 'schedule' || inputs.refresh == true }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -90,8 +102,71 @@ jobs:
           python skills/mtg/scripts/mtg.py rules commander damage --limit 3
           python skills/mtg/scripts/mtg.py glossary trample
 
+      - name: Compare with the latest release
+        # Writes dist/data-fingerprint.json (banlists, sets, rules) and diffs it
+        # against the copy attached to the latest release. On a weekly refresh this
+        # picks the next patch tag if something changed, or no tag if nothing did.
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python build/data_fingerprint.py write --db dist/mtg.sqlite \
+            --rules skills/mtg/data/rules.txt --out dist/data-fingerprint.json | tee -a build-report.txt
+
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          rm -f dist/previous-fingerprint.json
+          if [ -n "$latest" ]; then
+            gh release download "$latest" --pattern data-fingerprint.json \
+              --output dist/previous-fingerprint.json 2>/dev/null \
+              || echo "Latest release $latest has no data-fingerprint.json"
+          fi
+
+          # Exit code 0 = same, 1 = changed, anything else = the script failed.
+          status=0
+          python build/data_fingerprint.py compare dist/previous-fingerprint.json \
+            dist/data-fingerprint.json > changes.txt || status=$?
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+          echo "Changes since ${latest:-the first release}:"
+          cat changes.txt
+
+          tag="$TAG"
+          if [ "$REFRESH" = "true" ]; then
+            tag=""
+            if [ "$status" -eq 1 ]; then
+              if [ -z "$latest" ]; then
+                tag="v1.0.0"
+              elif [[ "$latest" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+                major="${BASH_REMATCH[1]}" minor="${BASH_REMATCH[2]}" patch="${BASH_REMATCH[3]}"
+                tag="v$major.$minor.$((patch + 1))"
+                # Skip past tags that exist without a release.
+                while git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; do
+                  patch=$((patch + 1)); tag="v$major.$minor.$((patch + 1))"
+                done
+              else
+                echo "::error::Latest release tag '$latest' is not vX.Y.Z, so the next version can't be picked"
+                exit 1
+              fi
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Data changes since ${latest:-the first release}"
+            echo
+            cat changes.txt
+            echo
+            if [ "$REFRESH" = "true" ]; then
+              if [ -n "$tag" ]; then echo "Weekly refresh: publishing **$tag**."
+              else echo "Weekly refresh: nothing changed, no release."; fi
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Package skill
         id: package
+        env:
+          TAG: ${{ steps.decide.outputs.tag }}
         run: |
           lang_slug="$(echo "$LANGUAGES" | tr -d ' ' | tr ',' '-')"
           version="${TAG:-dev-${GITHUB_SHA::7}}"
@@ -112,24 +187,35 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: mtg-skill
-          path: ${{ steps.package.outputs.zip }}
+          path: |
+            ${{ steps.package.outputs.zip }}
+            dist/data-fingerprint.json
           retention-days: 14
 
       - name: Publish GitHub release
-        if: env.TAG != ''
+        if: steps.decide.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.decide.outputs.tag }}
           ZIP: ${{ steps.package.outputs.zip }}
         run: |
+          # data-fingerprint.json is what the next weekly refresh compares against.
           notes="Claude skill for Magic: The Gathering with bundled MTGJSON data (languages: $LANGUAGES) and the Comprehensive Rules.
 
           Upload the zip in Claude under Settings > Capabilities > Skills.
+
+          Changes since the previous release:
+
+          $(cat changes.txt)
 
           \`\`\`
           $(cat build-report.txt)
           \`\`\`"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP" --clobber
+            gh release upload "$TAG" "$ZIP" dist/data-fingerprint.json --clobber
           else
-            gh release create "$TAG" "$ZIP" --title "$TAG" --notes "$notes"
+            # A weekly refresh creates the tag here, on the commit that was built.
+            gh release create "$TAG" "$ZIP" dist/data-fingerprint.json \
+              --target "$GITHUB_SHA" --title "$TAG" --notes "$notes"
           fi
