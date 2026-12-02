@@ -19,15 +19,17 @@ build/
   build_db.py       # downloads MTGJSON AllPrintings and builds the SQLite DB, trimmed by language
   fetch_rules.py    # finds and downloads the latest Comprehensive Rules TXT from Wizards
   package_skill.py  # zips a skill folder into the upload format (<name>/SKILL.md at zip root)
+  data_fingerprint.py # banlists/sets/rules summary; the weekly refresh releases only when it changes
 tests/
   fixtures/AllPrintings.sample.json   # tiny hand-made MTGJSON sample
   fixtures/MagicCompRules.sample.txt  # tiny hand-made Comprehensive Rules sample
   test_skill.py                       # builds from the fixture and exercises the CLI
   test_online.py                      # online commands against faked HTTP
   test_rules.py                       # rules parsing, encodings, rules/glossary commands
+  test_fingerprint.py                 # data fingerprint and change detection
 .github/workflows/
   ci.yml            # unit tests on every PR/push
-  release.yml       # full build + zip; publishes a GitHub release on v* tags
+  release.yml       # full build + zip; publishes a GitHub release on v* tags and weekly when data changes
 ```
 
 ## Hard rules
@@ -88,3 +90,13 @@ Push a tag `vX.Y.Z`. `release.yml` runs tests, downloads MTGJSON, builds the
 English database, zips the skill, and attaches the zip to a GitHub release.
 Pull requests that touch `build/` or `skills/` run the same build as a dry run
 and upload the zip as a workflow artifact; the job summary shows the sizes.
+
+Every Monday `release.yml` also runs a refresh: it rebuilds from the latest
+MTGJSON data and Comprehensive Rules, writes `data-fingerprint.json` (banned and
+restricted cards per format, each set's name/date/printing count, the rules'
+effective date and hash), and compares it with the copy attached to the latest
+release. If anything differs it publishes the next patch version (`v1.0.4` ->
+`v1.0.5`) with the changes in the release notes; otherwise it publishes nothing.
+MTGJSON's own version is not compared because it changes every day. Run it by
+hand with Actions > Build and release skill > Run workflow > "refresh". Every
+release attaches `data-fingerprint.json`, so keep that asset on releases.
