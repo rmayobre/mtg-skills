@@ -45,9 +45,29 @@ The card database only ships in the release zip. It is not committed to this rep
    *"What does Lightning Bolt do, and is it legal in Pauper?"*. Claude should run
    the skill's script instead of answering from memory.
 
-#### Claude Code
+#### Claude Code (plugin)
 
-Unzip the release into your skills folder:
+This repo is a Claude Code plugin marketplace. In a Claude Code session, run:
+
+```
+/plugin marketplace add rmayobre/mtg-skills
+/plugin install mtg@mtg-skills
+```
+
+Then run `/reload-plugins` (or start a new session). The skill shows up as
+`mtg:mtg`. Claude Code downloads `mtg-plugin-en.zip` from the latest release, so
+the card data comes with it; nothing is committed to the repo.
+
+To get new card data, run `/plugin marketplace update mtg-skills`, or turn on
+auto-update for the marketplace under **Marketplaces** in `/plugin`. Each release
+stamps its tag into the plugin's version, so a new release is picked up as an update.
+
+If you have no GitHub SSH key and `/plugin marketplace add` fails, set
+`CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` before starting Claude Code.
+
+#### Claude Code (plain skill)
+
+Or unzip the skill release into your skills folder:
 
 ```bash
 # Personal skill, available in every project
@@ -99,6 +119,12 @@ python3 build/fetch_rules.py --input "MagicCompRules 20261106.txt" --out skills/
 Push a `v*` tag; `.github/workflows/release.yml` builds and publishes the zip.
 Each build downloads the newest MTGJSON data and the newest Comprehensive Rules.
 If the rules link can't be found, run the workflow manually and set `rules_url`.
+
+Each release also has `mtg-plugin-<languages>.zip`, the Claude Code plugin
+(`mtg/.claude-plugin/plugin.json` plus `mtg/skills/mtg/`). Its name has no version
+because `.claude-plugin/marketplace.json` points at
+`releases/latest/download/mtg-plugin-en.zip`. The plugin manifest lives in
+`plugins/mtg/` and `build/package_skill.py --plugin-manifest` builds the zip.
 
 Release assets are named `mtg-skill-<version>-<languages>.zip`, with the language
 codes at the end, for example `mtg-skill-v0.1.0-en.zip`. Tag pushes build English
