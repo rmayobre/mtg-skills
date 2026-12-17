@@ -141,29 +141,43 @@ class BuildTests(unittest.TestCase):
 
     def test_size_limit(self):
         skill = Path(self.tmp.name) / "big" / "mtg"
-        (skill / "data").mkdir(parents=True)
+        skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text("---\nname: mtg\n---\n", encoding="utf-8")
-        (skill / "data" / "mtg.sqlite.xz").write_bytes(b"x" * 2_000_000)
+        ds = Path(self.tmp.name) / "big" / "mtg-dataset-en.tar.xz"
+        ds.write_bytes(b"x" * 2_000_000)
         out = Path(self.tmp.name) / "big.zip"
         with self.assertRaises(SystemExit):
-            package_skill.package(skill, out, max_mb=1)
-        self.assertEqual(package_skill.package(skill, out, max_mb=3)["files"], 2)
+            package_skill.package(skill, out, datasets=[ds], max_mb=1)
+        self.assertEqual(package_skill.package(skill, out, datasets=[ds], max_mb=3)["files"], 2)
 
-    def test_package(self):
-        skill = Path(self.tmp.name) / "skill" / "mtg"
+    def make_skill(self, name):
+        skill = Path(self.tmp.name) / name / "mtg"
         (skill / "data").mkdir(parents=True)
         (skill / "SKILL.md").write_text("---\nname: mtg\n---\n", encoding="utf-8")
+        # A local dev build in data/ must never end up in a zip.
         (skill / "data" / "mtg.sqlite").write_bytes(self.en.read_bytes())
+        return skill
+
+    def test_package_skill_only_has_no_data(self):
+        skill = self.make_skill("skill")
         out = Path(self.tmp.name) / "out.zip"
         package_skill.package(skill, out)
         with zipfile.ZipFile(out) as zf:
-            self.assertEqual(sorted(zf.namelist()), ["mtg/SKILL.md", "mtg/data/mtg.sqlite"])
+            self.assertEqual(sorted(zf.namelist()), ["mtg/SKILL.md"])
+
+    def test_package_bundle_includes_dataset(self):
+        skill = self.make_skill("bundle")
+        ds = Path(self.tmp.name) / "bundle" / "mtg-dataset-en.tar.xz"
+        ds.write_bytes(b"archive")
+        out = Path(self.tmp.name) / "bundle.zip"
+        package_skill.package(skill, out, datasets=[ds])
+        with zipfile.ZipFile(out) as zf:
+            self.assertEqual(sorted(zf.namelist()), ["mtg/SKILL.md", "mtg/data/mtg-dataset-en.tar.xz"])
+        with self.assertRaises(SystemExit):
+            package_skill.package(skill, out, datasets=[self.en])  # not a dataset archive
 
     def test_package_plugin(self):
-        skill = Path(self.tmp.name) / "plugin-src" / "mtg"
-        (skill / "data").mkdir(parents=True)
-        (skill / "SKILL.md").write_text("---\nname: mtg\n---\n", encoding="utf-8")
-        (skill / "data" / "mtg.sqlite").write_bytes(self.en.read_bytes())
+        skill = self.make_skill("plugin-src")
         manifest = ROOT / "plugins" / "mtg" / ".claude-plugin" / "plugin.json"
         out = Path(self.tmp.name) / "plugin.zip"
         package_skill.package(skill, out, manifest=manifest, version="v1.2.3")
@@ -172,18 +186,17 @@ class BuildTests(unittest.TestCase):
                 "mtg/.claude-plugin/plugin.json",
                 "mtg/README.md",
                 "mtg/skills/mtg/SKILL.md",
-                "mtg/skills/mtg/data/mtg.sqlite",
             ])
             plugin = json.loads(zf.read("mtg/.claude-plugin/plugin.json"))
         self.assertEqual(plugin["name"], "mtg")
         self.assertEqual(plugin["version"], "1.2.3")
 
     def test_marketplace_points_at_plugin_asset(self):
-        # The release workflow uploads mtg-plugin-en.zip; the marketplace must ask for that name.
+        # The release workflow uploads mtg-plugin.zip; the marketplace must ask for that name.
         market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
         entry = next(p for p in market["plugins"] if p["name"] == "mtg")
         self.assertEqual(entry["source"]["source"], "archive")
-        self.assertTrue(entry["source"]["url"].endswith("/releases/latest/download/mtg-plugin-en.zip"))
+        self.assertTrue(entry["source"]["url"].endswith("/releases/latest/download/mtg-plugin.zip"))
         self.assertNotIn("version", entry)  # the version comes from plugin.json in the zip
 
 

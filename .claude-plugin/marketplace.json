@@ -10,12 +10,12 @@
     {
       "name": "mtg",
       "displayName": "Magic: The Gathering",
-      "description": "Offline card lookup, Comprehensive Rules search, and deck checking from bundled MTGJSON data, plus optional Scryfall prices and Commander Spellbook combos.",
+      "description": "Offline card lookup, Comprehensive Rules search, and deck checking from MTGJSON data that refreshes weekly, plus optional Scryfall prices and Commander Spellbook combos.",
       "category": "games",
       "tags": ["magic-the-gathering", "mtg", "deckbuilding"],
       "source": {
         "source": "archive",
-        "url": "https://github.com/rmayobre/mtg-skills/releases/latest/download/mtg-plugin-en.zip"
+        "url": "https://github.com/rmayobre/mtg-skills/releases/latest/download/mtg-plugin.zip"
       }
     }
   ]
