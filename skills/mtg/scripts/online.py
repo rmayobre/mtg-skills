@@ -50,7 +50,8 @@ DEFAULT_TTL_SECONDS = 24 * 3600  # Scryfall prices update once a day
 NETWORK_HELP = (
     "This sandbox could not reach {host}. Online lookups need network access: "
     "in Claude, turn on network access for code execution (Settings > Capabilities) "
-    "and allow api.scryfall.com and backend.commanderspellbook.com. Until then, "
+    "and allow api.scryfall.com and backend.commanderspellbook.com (api2.moxfield.com "
+    "or archidekt.com for deck links). Until then, "
     "use the offline commands (card, search, deck) and say that live data "
     "(prices, Scryfall tags, combos) was not available."
 )

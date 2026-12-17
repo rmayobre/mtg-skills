@@ -11,6 +11,9 @@ Commands:
   set CODE             Set details and its card list
   sets [--query Q]     List sets
   deck FILE            Check a decklist: counts, legality, color identity, curve
+  export FILE          Convert a decklist for Arena, MTGO, Moxfield, Archidekt (or JSON)
+  mana FILE            Deck math: land count, colored sources, curve (Karsten method)
+  odds                 Draw odds: chance to see N copies by a given turn
   sql QUERY            Run a read-only SQL query (see references/schema.md)
   info                 Database build info (MTGJSON version, languages)
   data [status|update] Which card data is in use; download the newest now
@@ -21,6 +24,7 @@ Online (need network; see online.py):
   scryfall QUERY       Scryfall search syntax, incl. function tags (otag:ramp)
   price NAME           Today's prices, image and purchase links from Scryfall
   combos               Commander Spellbook combos for cards or a decklist
+  (deck, export and mana also accept a public Moxfield or Archidekt deck URL)
 
 Add --json to any command for machine-readable output.
 """
@@ -43,6 +47,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dataset  # noqa: E402  (sibling module: finds, unpacks, and updates card data)
+import decklist  # noqa: E402  (sibling module: decklist parsing, export, Moxfield/Archidekt links)
+import deckmath  # noqa: E402  (sibling module: draw odds, land and color-source math)
 import online  # noqa: E402  (sibling module, stdlib only)
 import rules as cr  # noqa: E402  (sibling module: Comprehensive Rules parser)
 
@@ -546,60 +552,54 @@ def cmd_sets(conn, args):
         f"{r['release_date']}  {r['code']:6} {r['name']} ({r['type']}, {r['total_set_size']})" for r in rows))
 
 
-DECK_LINE = re.compile(r"^\s*(?:(\d+)\s*x?\s+)?(.+?)\s*(?:\(([A-Za-z0-9]+)\)\s*[\w-]*)?\s*(?:\*[A-Z]\*)?\s*$")
-
-
 def parse_deck(text: str, blank_line_sideboard: bool = True):
-    """Parse Arena/MTGO/plain decklists. Returns (main, side, commanders).
+    """Parse a decklist into (main, side, commanders) Counters of typed names.
 
-    Section headers (Deck, Sideboard, Commander) are honored. When
-    blank_line_sideboard is set, cards after the first blank line that follows
-    main-deck cards go to the sideboard (MTGO .txt style)."""
-    sections = {"main": Counter(), "side": Counter(), "commander": Counter()}
-    current = "main"
-    for raw in text.splitlines():
-        line = raw.split("#", 1)[0].strip() if not raw.strip().startswith("//") else ""
-        if not line:
-            if blank_line_sideboard and raw.strip() == "" and sum(sections["main"].values()) and current == "main":
-                current = "side_pending"
-            continue
-        low = line.lower().rstrip(":")
-        if low in ("deck", "main", "maindeck", "mainboard"):
-            current = "main"
-            continue
-        if low in ("sideboard", "side", "sb"):
-            current = "side"
-            continue
-        if low in ("commander", "commanders"):
-            current = "commander"
-            continue
-        if low.startswith("sb:"):
-            target, line = "side", line[3:].strip()
-        else:
-            target = "side" if current == "side_pending" else current
-        m = DECK_LINE.match(line)
-        if not m:
-            continue
-        qty = int(m.group(1) or 1)
-        sections[target][m.group(2).strip()] += qty
-    return sections["main"], sections["side"], sections["commander"]
+    Kept for older callers; new code should use decklist.parse / load_deck.
+    Companions count as sideboard, maybeboard cards are dropped."""
+    deck = decklist.parse(text, blank_line_sideboard=blank_line_sideboard)
+    return deck.counts("main"), deck.counts("side", "companion"), deck.counts("commander")
+
+
+def load_deck(conn, source: str, fmt: str | None = None, commanders=(), companions=()):
+    """Read a decklist (path, '-' or Moxfield/Archidekt URL) and resolve its names.
+
+    Returns (deck, unknown): a decklist.Deck whose entry names are canonical
+    card names where the database knows them, and the "No card found" messages
+    for the rest. `fmt` only decides whether a blank line starts the sideboard
+    (not in Commander formats). Names passed as commanders/companions are moved
+    into those sections. With conn None, names are left as typed.
+    Other features (collections, budget swaps, recommendations) build on this.
+    """
+    fmt = fmt.lower() if fmt else None
+    try:
+        deck = decklist.load(source, blank_line_sideboard=fmt not in COMMANDER_FORMATS)
+    except decklist.DeckError as e:
+        raise UsageError(str(e))
+    unknown = decklist.resolve(deck, lambda n: resolve_name(conn, n)) if conn is not None else []
+    for section, names in (("commander", commanders), ("companion", companions)):
+        for name in names or ():
+            deck.move(resolve_name(conn, name) if conn is not None else name, section)
+    return deck, unknown
+
+
+def deck_format(args, deck) -> str | None:
+    """--format, else the format a Moxfield/Archidekt deck says it is."""
+    fmt = args.format or deck.format
+    return fmt.lower() if fmt else None
 
 
 def cmd_deck(conn, args):
-    text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
-    fmt = args.format.lower() if args.format else None
-    main, side, commanders = parse_deck(text, blank_line_sideboard=fmt not in COMMANDER_FORMATS)
-    for c in args.commander or []:
-        main.pop(c, None)
-        commanders[c] = 1
+    deck, unknown = load_deck(conn, args.file, args.format, args.commander, getattr(args, "companion", None))
+    fmt = deck_format(args, deck)
+    known = {n for n in decklist.iter_names(deck)
+             if conn.execute("SELECT 1 FROM card_names WHERE name = ?", (n,)).fetchone()}
+    resolved = {n: n for n in known}
+    main = deck.counts("main")
+    side = deck.counts("side", "companion")
+    commanders = deck.counts("commander")
 
-    problems, unknown = [], []
-    resolved: dict[str, str] = {}
-    for name in list(main) + list(side) + list(commanders):
-        try:
-            resolved[name] = resolve_name(conn, name)
-        except UsageError as e:
-            unknown.append(str(e))
+    problems = []
 
     def total(counter):
         return sum(counter.values())
@@ -664,6 +664,9 @@ def cmd_deck(conn, args):
         "main_count": total(main),
         "sideboard_count": total(side),
         "commanders": [resolved.get(c, c) for c in commanders],
+        "companions": list(deck.counts("companion")),
+        "maybeboard_count": deck.total("maybe"),
+        "deck_name": deck.name,
         "commander_identity": "".join(c for c in COLOR_ORDER if c in identity) if commanders else None,
         "curve": {("7+" if k == 7 else str(k)): v for k, v in sorted(curve.items())},
         "types": dict(types.most_common()),
@@ -672,7 +675,13 @@ def cmd_deck(conn, args):
         "problems": problems,
         "legal": (not problems and not unknown) if fmt else None,
     }
-    lines = [f"Main: {report['main_count']}  Sideboard: {report['sideboard_count']}"]
+    lines = []
+    if deck.name:
+        lines.append(f"{deck.name}" + (f" ({fmt})" if fmt else ""))
+    lines.append(f"Main: {report['main_count']}  Sideboard: {report['sideboard_count']}"
+                 + (f"  Maybeboard: {report['maybeboard_count']} (not checked)" if report["maybeboard_count"] else ""))
+    if report["companions"]:
+        lines.append(f"Companion: {', '.join(report['companions'])}")
     if commanders:
         lines.append(f"Commander(s): {', '.join(report['commanders'])} (identity {report['commander_identity'] or 'C'})")
     lines.append("Curve (non-land, by mana value): " + "  ".join(f"{k}:{v}" for k, v in report["curve"].items()))
@@ -838,24 +847,11 @@ def _format_combo(v: dict) -> list[str]:
 
 def cmd_combos(conn, args):
     if args.deck:
-        text = sys.stdin.read() if args.deck == "-" else Path(args.deck).read_text(encoding="utf-8")
-        main_cards, side, commanders = parse_deck(text, blank_line_sideboard=False)
-        main_cards.update(side)
-        for c in args.commander or []:
-            main_cards.pop(c, None)
-            commanders[c] = 1
-
-        def canon(counter):
-            # Spellbook matches exact English names, so fix typos with the offline DB when we have it.
-            out = Counter()
-            for n, q in counter.items():
-                try:
-                    out[resolve_name(conn, n) if conn is not None else n] += q
-                except UsageError:
-                    out[n] += q
-            return out
-
-        result = online.spellbook_find_my_combos(canon(main_cards), canon(commanders), args.limit)
+        # Spellbook matches exact English names, so load_deck fixes typos with the offline DB when we have it.
+        deck, _ = load_deck(conn, args.deck, "commander", args.commander)
+        main_cards = deck.counts("main", "side", "companion")
+        commanders = deck.counts("commander")
+        result = online.spellbook_find_my_combos(main_cards, commanders, args.limit)
         if args.json:
             emit(args, result, "")
             return
@@ -888,7 +884,164 @@ def cmd_combos(conn, args):
     print("\n".join(lines))
 
 
+# ---------------------------------------------------------- deck import/export
+
+# Layouts where Arena and MTGO name the card by its front face only.
+FRONT_FACE_LAYOUTS = {"transform", "modal_dfc", "adventure", "flip", "meld", "reversible_card", "prepare"}
+
+
+def front_face_names(conn, names) -> dict:
+    """Map 'A // B' names of double-faced/adventure cards to 'A' (what Arena and MTGO expect)."""
+    out = {}
+    if conn is None:
+        return out
+    for name in names:
+        if " // " not in name:
+            continue
+        row = conn.execute("SELECT layout, face_name FROM cards WHERE name = ? ORDER BY side LIMIT 1",
+                           (name,)).fetchone()
+        if row and row["layout"] in FRONT_FACE_LAYOUTS and row["face_name"]:
+            out[name] = row["face_name"]
+    return out
+
+
+def cmd_export(conn, args):
+    deck, unknown = load_deck(conn, args.file, args.format, args.commander, args.companion)
+    for u in unknown:
+        print(f"warning: {u} (kept as typed)", file=sys.stderr)
+    if args.json:
+        args.to = "json"
+    names = front_face_names(conn, decklist.iter_names(deck)) if args.to in ("arena", "mtgo") else {}
+    if args.to == "moxfield" and deck.sections["commander"]:
+        print("note: Moxfield's text import lists commanders with the deck; choose "
+              + ", ".join(e.name for e in deck.sections["commander"]) + " as commander in its import dialog.",
+              file=sys.stderr)
+    if args.to == "arena" and deck.sections["maybe"]:
+        print("note: Arena has no maybeboard; those cards were left out.", file=sys.stderr)
+    text = decklist.export(deck, args.to, display_names=names, printings=not args.no_printings)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"Wrote {deck.total('commander', 'companion', 'main', 'side')} cards to {args.out} ({args.to}).")
+    else:
+        sys.stdout.write(text)
+
+
+# ------------------------------------------------------------------- deck math
+
+def _pct(p: float) -> str:
+    return f"{p * 100:.1f}%"
+
+
+def cmd_odds(conn, args):
+    deck_size, copies = args.deck_size, args.copies
+    label = f"{copies} cop{'y' if copies == 1 else 'ies'}"
+    if args.deck:
+        if conn is None:
+            raise UsageError(no_data_message())
+        deck, _ = load_deck(conn, args.deck, args.format, args.commander)
+        counts = deck.counts("main")
+        deck_size = deck.total("main")
+        if args.card:
+            wanted = [resolve_name(conn, c) for c in args.card]
+            copies = sum(counts.get(n, 0) for n in wanted)
+            missing = [n for n in wanted if n not in counts]
+            if missing:
+                print(f"note: not in the main deck: {', '.join(missing)}", file=sys.stderr)
+            label = " / ".join(wanted) + f" ({copies} in deck)"
+        elif args.lands:
+            copies = sum(q for n, q in counts.items()
+                         if any(deckmath.is_land(f) for f in card_faces(conn, n)[:1]))
+            label = f"lands ({copies} in deck)"
+        elif args.copies is None:
+            raise UsageError("With --deck, give --card NAME (repeatable) or --lands")
+    if deck_size is None or copies is None:
+        raise UsageError("Give --deck-size and --copies, or --deck FILE with --card NAME / --lands")
+    if not 0 <= copies <= deck_size:
+        raise UsageError(f"--copies must be between 0 and the deck size ({deck_size})")
+    extra = bool(args.multiplayer)
+    rows = deckmath.draw_odds(deck_size, copies, args.turns, args.at_least, extra, args.hand)
+    result = {"deck_size": deck_size, "copies": copies, "at_least": args.at_least, "what": label,
+              "multiplayer_first_draw": bool(extra), "rows": rows}
+    if args.seen is not None:
+        result["seen"] = {"cards": args.seen,
+                          "probability": deckmath.prob_at_least(deck_size, copies, args.seen, args.at_least)}
+    lines = [f"Chance to see at least {args.at_least} of {label} in a {deck_size}-card deck"
+             + (" (first player draws on turn 1)" if extra else "") + ":",
+             "  turn   on the play   on the draw"]
+    for r in rows:
+        t = "hand" if r["turn"] == 0 else f"T{r['turn']}"
+        lines.append(f"  {t:5}  {_pct(r['on_play']):>11}   {_pct(r['on_draw']):>11}")
+    if args.seen is not None:
+        lines.append(f"In {args.seen} cards seen: {_pct(result['seen']['probability'])}")
+    lines.append("(Hypergeometric, no mulligans.)")
+    emit(args, result, "\n".join(lines))
+
+
+def first_printing_rarity(conn, name: str) -> str | None:
+    row = conn.execute(
+        """SELECT p.rarity FROM printings p LEFT JOIN sets s ON s.code = p.set_code
+           WHERE p.name = ? ORDER BY s.release_date LIMIT 1""", (name,)).fetchone()
+    return row["rarity"] if row else None
+
+
+def cmd_mana(conn, args):
+    deck, unknown = load_deck(conn, args.file, args.format, args.commander, args.companion)
+    fmt = deck_format(args, deck)
+    commander_format = fmt in COMMANDER_FORMATS if fmt else bool(deck.sections["commander"])
+    cards = []
+    identity = set()
+    for section in ("commander", "main"):
+        for name, qty in deck.counts(section).items():
+            faces = card_faces(conn, name)
+            if not faces:
+                continue  # unknown card, reported below
+            if section == "commander":
+                identity |= set(faces[0]["color_identity"] or "")
+            cards.append({"name": name, "qty": qty, "section": section, "faces": faces,
+                          "rarity": first_printing_rarity(conn, name) if len(faces) > 1 else None})
+    report = deckmath.mana_report(
+        cards, commander_format=commander_format, companion=bool(deck.sections["companion"]),
+        deck_colors="".join(sorted(identity)) if deck.sections["commander"] else None,
+        cheap_draw_ramp=args.ramp)
+    report["format"] = fmt
+    report["unknown_cards"] = unknown
+
+    rec = report["recommended_lands"]
+    lines = [f"Main deck: {report['deck_size']} cards, {report['lands']} lands"
+             + (f" + {len(report['mdfc_lands'])} spell/land MDFC(s) (= {report['land_equivalents']} land equivalents)"
+                if report["mdfc_lands"] else ""),
+             f"Average mana value (nonland): {report['avg_mana_value']}  over {report['nonland_cards']} cards",
+             "Curve: " + "  ".join(f"{k}:{v}" for k, v in report["curve"].items()),
+             f"Cheap card draw / ramp (MV<=2): {report['cheap_draw_ramp']['count']}"
+             + (f" ({', '.join(report['cheap_draw_ramp']['cards'][:12])}"
+                + (" ..." if len(report['cheap_draw_ramp']['cards']) > 12 else "") + ")"
+                if report["cheap_draw_ramp"]["cards"] and args.ramp is None else ""),
+             f"Recommended lands: {rec['lands']} (~{rec['rounded']}) — {rec['basis']}"]
+    diff = report["land_equivalents"] - rec["lands"]
+    if abs(diff) >= 1:
+        lines.append(f"  This deck runs {abs(diff):.1f} {'more' if diff > 0 else 'fewer'} land(s) than recommended.")
+    lines.append("Land drops: " + "  ".join(f"T{r['turn']} {_pct(r['probability'])}" for r in report["land_drops"]))
+    if report["colors"]:
+        lines.append("Colored sources (have / needed for the hardest card):")
+        for col, c in report["colors"].items():
+            hard = c.get("hardest_card")
+            if hard:
+                need = hard["needed"] if hard["needed"] is not None else "more than the land count"
+                flag = f"  SHORT by {c['short_by']}" if c.get("short_by") else ""
+                lines.append(f"  {col}: {c['sources']} / {need}  ({hard['card']}: {hard['pips']} pip(s) on turn "
+                             f"{hard['turn']}){flag}")
+            else:
+                lines.append(f"  {col}: {c['sources']} (no spells need {col})")
+    if unknown:
+        lines.append("Unrecognized cards (left out):")
+        lines += [f"  {u}" for u in unknown]
+    lines.append("Assumptions: " + report["assumptions"])
+    emit(args, report, "\n".join(lines))
+
+
 ONLINE_COMMANDS = {"scryfall", "price", "combos"}
+# Commands that work without card data (names are left as typed).
+DB_OPTIONAL_COMMANDS = ONLINE_COMMANDS | {"export", "odds"}
 
 
 # ------------------------------------------------------------- rules commands
@@ -1034,11 +1187,54 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=50)
     p.set_defaults(func=cmd_sets)
 
-    p = sub.add_parser("deck", parents=[common], help="Analyze/validate a decklist file ('-' for stdin)")
+    p = sub.add_parser("deck", parents=[common], help="Analyze/validate a decklist (file, '-', or Moxfield/Archidekt URL)")
     p.add_argument("file")
+    p.add_argument("--companion", action="append", help="Companion name (if not in the list)")
     p.add_argument("--format", help="Validate against this format")
     p.add_argument("--commander", action="append", help="Commander name (if not in the list)")
     p.set_defaults(func=cmd_deck)
+
+    p = sub.add_parser("export", parents=[common], help="Convert a decklist (file, '-', or Moxfield/Archidekt URL)",
+                       description="Reads Arena, MTGO (.txt/.dek), Moxfield, Archidekt and CSV lists, or a public "
+                                   "Moxfield/Archidekt deck URL (needs network), fixes card names with the "
+                                   "offline data, and writes the list for another app.")
+    p.add_argument("file")
+    p.add_argument("--to", choices=decklist.EXPORT_FORMATS, default="arena")
+    p.add_argument("--out", help="Write to this file instead of stdout")
+    p.add_argument("--no-printings", action="store_true", help="Leave out set codes and collector numbers")
+    p.add_argument("--format", help="Deck format (a blank line is not a sideboard break in commander formats)")
+    p.add_argument("--commander", action="append", help="Move this card into the commander section")
+    p.add_argument("--companion", action="append", help="Move this card into the companion section")
+    p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser("mana", parents=[common], help="Deck math: lands, colored sources, curve (Karsten)",
+                       description="Recommends a land count (Karsten 2022 regression) and checks each "
+                                   "color's sources against the hardest card to cast on curve.")
+    p.add_argument("file", help="Decklist file, '-' for stdin, or a Moxfield/Archidekt URL")
+    p.add_argument("--format", help="Deck format (commander formats use the 99-card formula)")
+    p.add_argument("--commander", action="append", help="Commander name (if not in the list)")
+    p.add_argument("--companion", action="append", help="Companion name (if not in the list)")
+    p.add_argument("--ramp", type=int, help="Override the count of cheap card draw / ramp spells")
+    p.set_defaults(func=cmd_mana)
+
+    p = sub.add_parser("odds", parents=[common], help="Draw odds (hypergeometric) by turn",
+                       description="Chance to see at least N of some cards in the opening hand and each "
+                                   "turn, on the play and the draw. Either --deck-size and --copies, or "
+                                   "--deck FILE with --card NAME (repeatable, adds copies) or --lands.")
+    p.add_argument("--deck-size", type=int, default=None)
+    p.add_argument("--copies", type=int, default=None, help="Copies of the card(s) you want to find")
+    p.add_argument("--deck", help="Decklist to count copies and deck size from")
+    p.add_argument("--card", action="append", help="With --deck: card to find (repeat to add copies of several)")
+    p.add_argument("--lands", action="store_true", help="With --deck: odds for lands")
+    p.add_argument("--format", help="Deck format, for reading --deck")
+    p.add_argument("--commander", action="append", help="With --deck: commander name (not counted in the deck)")
+    p.add_argument("--at-least", type=int, default=1)
+    p.add_argument("--turns", type=int, default=5, help="Last turn to show (default 5)")
+    p.add_argument("--hand", type=int, default=7, help="Opening hand size (6 after a mulligan to 6, ...)")
+    p.add_argument("--seen", type=int, help="Also give the odds within exactly this many cards seen")
+    p.add_argument("--multiplayer", action="store_true",
+                   help="First player draws on turn 1 (multiplayer Commander)")
+    p.set_defaults(func=cmd_odds)
 
     p = sub.add_parser("sql", parents=[common], help="Read-only SQL")
     p.add_argument("query", nargs="+")
@@ -1102,7 +1298,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not getattr(args, "manages_data", False):
             auto_update(args)
-        if args.command in ONLINE_COMMANDS:
+        if args.command in DB_OPTIONAL_COMMANDS:
             # Online commands work without the database; combos --deck uses it to fix names if present.
             try:
                 conn = connect(args.db)

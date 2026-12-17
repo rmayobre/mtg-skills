@@ -17,12 +17,17 @@ What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
 - Search by text, type, colors, color identity, mana value, P/T, keyword, format, rarity, set
 - List printings, rulings, sets
 - Check a decklist against a format (bans, copy limits, deck size, commander color identity) and show its curve
+- Import and export decklists: Arena, MTGO (.txt and .dek), Moxfield, Archidekt and CSV, with card
+  names fixed against the database
+- Deck math: opening hand and draw odds, a recommended land count and colored-source check
+  (Frank Karsten's method), mana curve and land-drop odds
 - Answer rules questions from the bundled Comprehensive Rules: look up a rule by number (`903.4`),
   search by keyword (`commander damage`), or read a glossary term
 - Online, when the sandbox has network access:
   - Scryfall search with function tags (`otag:ramp`, `otag:sacrifice-outlet`) to find cards by role
   - Today's prices, card images, and buy links from Scryfall
   - Combos from [Commander Spellbook](https://commanderspellbook.com): combos using a card, and the combos a decklist has or is one card away from
+  - Import a public deck from a Moxfield or Archidekt link
 
 The offline commands always work. The online ones call the free Scryfall and
 Commander Spellbook APIs, cache answers for a day, and space out requests. If
@@ -57,7 +62,8 @@ Other languages get their own `mtg-dataset-<lang>.*` and `mtg-skill-bundle-<lang
    `objects.githubusercontent.com` and `release-assets.githubusercontent.com`
    allowed, the skill fetches newer card data by itself (once a day at most).
    Add `api.scryfall.com` and `backend.commanderspellbook.com` for prices,
-   Scryfall tags, and combos.
+   Scryfall tags, and combos, and `api2.moxfield.com` / `archidekt.com` to
+   import decks from links.
 5. Check it works: start a new chat and ask something like
    *"What does Lightning Bolt do, and is it legal in Pauper?"*. Claude should run
    the skill's script instead of answering from memory.

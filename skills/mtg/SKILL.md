@@ -1,6 +1,6 @@
 ---
 name: mtg
-description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), and help build or check decks, using offline data, plus optional online lookups for card prices and images, Scryfall function tags (otag:ramp), and Commander Spellbook combos. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, or deckbuilding.
+description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), help build or check decks, import and export decklists (Arena, MTGO, Moxfield, Archidekt), and do deck math (draw odds, land counts, colored sources), using offline data, plus optional online lookups for card prices and images, Scryfall function tags (otag:ramp), and Commander Spellbook combos. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, decklists, mana bases, or deckbuilding.
 ---
 
 # Magic: The Gathering card data
@@ -66,6 +66,9 @@ python3 scripts/mtg.py rulings "Black Lotus"
 python3 scripts/mtg.py set MH3                               # set info + card list
 python3 scripts/mtg.py sets --query horizons
 python3 scripts/mtg.py deck decklist.txt --format modern     # counts, curve, legality problems
+python3 scripts/mtg.py mana decklist.txt --format modern     # land count, colored sources, curve
+python3 scripts/mtg.py odds --deck-size 60 --copies 4 --turns 3  # draw odds by turn
+python3 scripts/mtg.py export decklist.txt --to arena        # convert for Arena/MTGO/Moxfield/Archidekt
 python3 scripts/mtg.py sql "SELECT name, edhrec_rank FROM cards WHERE text LIKE '%proliferate%' ORDER BY edhrec_rank LIMIT 10"
 ```
 
@@ -88,11 +91,48 @@ Un-set (silver border / acorn) cards are hidden unless `--include-funny`.
 
 ### Decklists
 
-`deck` reads Arena, MTGO, or plain lists (`4 Lightning Bolt`, `4x Lightning Bolt`,
-`1 Sol Ring (C21) 263`). Use `Commander`, `Deck`, and `Sideboard` headers, or
-pass `--commander NAME`. Use `-` as the file to read from stdin. With `--format` it
-reports banned/not-legal cards, copy limits (basic lands and "any number" cards
-are allowed), deck size, sideboard size, and commander color identity.
+`deck`, `mana`, `export` and `odds --deck` read Arena, MTGO (.txt or .dek),
+Moxfield, Archidekt and CSV lists (`4 Lightning Bolt`, `4x Lightning Bolt`,
+`1 Sol Ring (C21) 263 *F*`, `1x Sol Ring (c21) 263 [Ramp]`). Use `Commander`,
+`Companion`, `Deck`, `Sideboard` and `Maybeboard` headers, or pass
+`--commander NAME`. Use `-` as the file to read from stdin. When the user
+pastes a list, write it to a file first. Card names are fixed against the
+data; unrecognized ones are listed, so ask the user about those.
+
+- `deck FILE --format F` reports banned/not-legal cards, copy limits (basic
+  lands and "any number" cards are allowed), deck and sideboard size, and
+  commander color identity. The maybeboard is not checked.
+- `export FILE --to arena|mtgo|moxfield|archidekt|text|json [--out PATH]`
+  converts a list for another app (front-face names for Arena and MTGO; MTGO
+  puts commanders in the sideboard). Give the user the result in a code block
+  or as a file. `--no-printings` drops set codes, e.g. when Arena does not have
+  that printing.
+- A public Moxfield or Archidekt link works in place of FILE (needs network;
+  see Online lookups). Other sites: ask the user to paste the exported text.
+
+### Deck math
+
+Use these instead of estimating odds or land counts yourself.
+
+```bash
+python3 scripts/mtg.py mana deck.txt --format commander      # lands, sources, curve, land-drop odds
+python3 scripts/mtg.py odds --deck-size 99 --copies 10 --multiplayer   # Commander: draw on turn 1
+python3 scripts/mtg.py odds --deck deck.txt --card "Sol Ring" --card "Arcane Signet"  # any of these
+python3 scripts/mtg.py odds --deck-size 40 --copies 17 --at-least 3 --turns 4         # 3+ lands
+```
+
+- `mana` gives a recommended land count from Frank Karsten's 2022 formula
+  (average mana value of nonland cards, minus cheap card draw/ramp), then for
+  each color the sources the deck has versus those needed for its hardest
+  card to cast on curve. `SHORT by N` means the mana base needs N more sources
+  of that color (or a lower curve in it). Cheap draw/ramp is detected from card
+  text; check the list it prints and correct it with `--ramp N` if needed.
+- `odds` gives the chance to see at least N copies (`--at-least`) in the
+  opening hand and by each turn, on the play and on the draw. `--hand 6` after a
+  mulligan; `--seen N` for any number of cards seen.
+- Say the numbers are probabilities without mulligans, and for Commander that
+  the source counts are a bit conservative. For the method, read
+  `references/decks.md`.
 
 ## Rules questions
 
@@ -130,15 +170,17 @@ bundled.
    and `--text`/`--type` for the role you need (ramp, removal, draw, win
    conditions). `--order edhrec` surfaces popular staples first.
 3. Read the actual Oracle text of anything you recommend with `card`.
-4. Write the list to a file and run `deck FILE --format FORMAT` before
-   presenting it. Fix every problem it reports.
-5. For Commander, if the network works, run `combos --deck FILE` and mention
+4. Write the list to a file and run `deck FILE --format FORMAT` and
+   `mana FILE --format FORMAT` before presenting it. Fix every legality
+   problem, and fix the land count or color sources if `mana` flags them.
+5. Offer the list in the user's app format with `export --to ...`.
+6. For Commander, if the network works, run `combos --deck FILE` and mention
    combos the deck has or is one card away from. Note any infinite combo the
    user may not want at their table.
 
 ## Online lookups (optional, need network)
 
-Three commands call free public APIs for what the offline data lacks. Use the
+These commands call free public APIs for what the offline data lacks. Use the
 offline commands first whenever they can answer; go online only for:
 
 | Need | Command |
@@ -147,6 +189,7 @@ offline commands first whenever they can answer; go online only for:
 | Today's price, card image, buy links | `price "Sol Ring"` (`--set C21` for one printing) |
 | Combos with a card | `combos --card "Thassa's Oracle" --identity ub` |
 | Combos a deck has or is one card from | `combos --deck decklist.txt` |
+| A deck from a Moxfield or Archidekt link | `deck URL`, `mana URL`, `export URL --to arena` |
 
 ```bash
 python3 scripts/mtg.py scryfall 'otag:sacrifice-outlet id<=br f:commander usd<2' --show-text
@@ -169,7 +212,9 @@ python3 scripts/mtg.py combos --query 'result:"Infinite mana" coloridentity<=g'
 - If a command exits with "online lookup failed", the sandbox has no network.
   Do not retry. Tell the user live data was unavailable and that they can turn
   on network access for code execution and allow `api.scryfall.com` and
-  `backend.commanderspellbook.com`, then answer from the offline data.
+  `backend.commanderspellbook.com` (and `api2.moxfield.com` or `archidekt.com`
+  for deck links; or ask the user to paste the list), then answer from the
+  offline data.
 - Do not fetch these APIs any other way (curl, web search) to get around a
   failure.
 
