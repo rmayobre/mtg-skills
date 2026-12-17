@@ -15,10 +15,16 @@ skills/mtg/
   scripts/rules.py  # Comprehensive Rules parser/search used by `mtg.py rules` and `glossary`
   references/       # extra docs the model reads on demand
   data/             # mtg.sqlite.xz and rules.txt in releases (gitignored, release-only)
+plugins/mtg/
+  .claude-plugin/plugin.json  # Claude Code plugin manifest (no version; the release stamps it)
+  README.md                   # copied into the plugin zip
+.claude-plugin/
+  marketplace.json  # marketplace; the mtg entry is an `archive` source on the latest release asset
 build/
   build_db.py       # downloads MTGJSON AllPrintings and builds the SQLite DB, trimmed by language
   fetch_rules.py    # finds and downloads the latest Comprehensive Rules TXT from Wizards
-  package_skill.py  # zips a skill folder into the upload format (<name>/SKILL.md at zip root)
+  package_skill.py  # zips a skill folder into the upload format (<name>/SKILL.md at zip root),
+                    # or a plugin zip with --plugin-manifest
   data_fingerprint.py # banlists/sets/rules summary; the weekly refresh releases only when it changes
 tests/
   fixtures/AllPrintings.sample.json   # tiny hand-made MTGJSON sample
@@ -55,6 +61,20 @@ tests/
   adding columns or languages.
 - If you change the database schema, bump `SCHEMA_VERSION` in `build/build_db.py`
   and update `skills/mtg/references/schema.md` and the tests together.
+
+## Claude Code plugin
+
+The marketplace installs the plugin from
+`releases/latest/download/mtg-plugin-en.zip`, built by `release.yml`. Keep that
+asset name stable, and don't set `version` in `marketplace.json`: the release
+writes its tag into the zip's `plugin.json`, which is how Claude Code detects
+updates. Card data still never goes into git.
+
+To add another skill that shares the card data, put it in the plugin zip under
+`skills/<name>/` and have it run
+`python3 "${CLAUDE_PLUGIN_ROOT}/skills/mtg/scripts/mtg.py"`; Claude Code fills in
+`${CLAUDE_PLUGIN_ROOT}` in SKILL.md bodies. Skills uploaded to claude.ai can't
+share files, so keep `skills/mtg/` self-contained.
 
 ## Languages
 

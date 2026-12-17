@@ -173,7 +173,14 @@ jobs:
           zip="dist/mtg-skill-${version}-${lang_slug}.zip"
           # Fails the build if the unzipped skill would be over 29 MB (limit is 30 MB).
           python build/package_skill.py skills/mtg "$zip" --max-mb 29 | tee -a build-report.txt
+          # Claude Code plugin zip. The name has no version on purpose: the marketplace in
+          # .claude-plugin/marketplace.json downloads releases/latest/download/mtg-plugin-en.zip.
+          plugin_zip="dist/mtg-plugin-${lang_slug}.zip"
+          python build/package_skill.py skills/mtg "$plugin_zip" --max-mb 29 \
+            --plugin-manifest plugins/mtg/.claude-plugin/plugin.json --version "$version" \
+            | tee -a build-report.txt
           echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          echo "plugin_zip=$plugin_zip" >> "$GITHUB_OUTPUT"
           {
             echo "## Skill build"
             echo
@@ -189,6 +196,7 @@ jobs:
           name: mtg-skill
           path: |
             ${{ steps.package.outputs.zip }}
+            ${{ steps.package.outputs.plugin_zip }}
             dist/data-fingerprint.json
           retention-days: 14
 
@@ -199,11 +207,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.decide.outputs.tag }}
           ZIP: ${{ steps.package.outputs.zip }}
+          PLUGIN_ZIP: ${{ steps.package.outputs.plugin_zip }}
         run: |
           # data-fingerprint.json is what the next weekly refresh compares against.
           notes="Claude skill for Magic: The Gathering with bundled MTGJSON data (languages: $LANGUAGES) and the Comprehensive Rules.
 
-          Upload the zip in Claude under Settings > Capabilities > Skills.
+          Upload the mtg-skill zip in Claude under Customize > Skills. In Claude Code, install the plugin with
+          /plugin marketplace add rmayobre/mtg-skills and /plugin install mtg@mtg-skills.
 
           Changes since the previous release:
 
@@ -213,9 +223,9 @@ jobs:
           $(cat build-report.txt)
           \`\`\`"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP" dist/data-fingerprint.json --clobber
+            gh release upload "$TAG" "$ZIP" "$PLUGIN_ZIP" dist/data-fingerprint.json --clobber
           else
             # A weekly refresh creates the tag here, on the commit that was built.
-            gh release create "$TAG" "$ZIP" dist/data-fingerprint.json \
+            gh release create "$TAG" "$ZIP" "$PLUGIN_ZIP" dist/data-fingerprint.json \
               --target "$GITHUB_SHA" --title "$TAG" --notes "$notes"
           fi

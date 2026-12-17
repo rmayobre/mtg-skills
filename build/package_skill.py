@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Zip a skill directory into the claude.ai skill upload format.
+"""Zip a skill directory into the claude.ai skill upload format, or into a
+Claude Code plugin.
 
-The zip contains the skill folder at its top level:
+The skill zip contains the skill folder at its top level:
 
   mtg/
     SKILL.md
@@ -9,8 +10,20 @@ The zip contains the skill folder at its top level:
     references/...
     data/mtg.sqlite
 
+With --plugin-manifest, the zip is a Claude Code plugin instead. The marketplace
+in .claude-plugin/marketplace.json installs it with an `archive` source:
+
+  mtg/
+    .claude-plugin/plugin.json   (copied from the manifest, with "version" set)
+    README.md                    (and any other files next to .claude-plugin/)
+    skills/mtg/SKILL.md
+    skills/mtg/scripts/...
+    skills/mtg/data/...
+
 Usage:
   python3 build/package_skill.py skills/mtg dist/mtg-skill-en.zip --max-mb 29
+  python3 build/package_skill.py skills/mtg dist/mtg-plugin-en.zip --max-mb 29 \
+      --plugin-manifest plugins/mtg/.claude-plugin/plugin.json --version v1.2.3
 
 Claude limits a skill's *uncompressed* contents to 30 MB, so --max-mb checks
 the total size of the files going into the zip, not the zip itself.
@@ -19,6 +32,7 @@ the total size of the files going into the zip, not the zip itself.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import zipfile
 from pathlib import Path
@@ -39,8 +53,26 @@ def skill_files(skill_dir: Path) -> list:
     return files
 
 
-def package(skill_dir: Path, out: Path, require_data: bool = True, max_mb: float = None) -> dict:
-    """Write the zip. Returns {"files": n, "uncompressed": bytes, "zip": bytes}."""
+def plugin_manifest(manifest_path: Path, version: str = None) -> bytes:
+    """Read plugin.json and stamp the release version into it.
+
+    Claude Code compares this version to decide whether an installed plugin
+    needs updating, so every release must carry a new one.
+    """
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if version:
+        manifest["version"] = version.lstrip("v")
+    return (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+
+
+def package(skill_dir: Path, out: Path, require_data: bool = True, max_mb: float = None,
+            manifest: Path = None, version: str = None) -> dict:
+    """Write the zip. Returns {"files": n, "uncompressed": bytes, "zip": bytes}.
+
+    Without `manifest`, the zip is a skill upload (<name>/SKILL.md at the top).
+    With it, the zip is a plugin (<name>/.claude-plugin/plugin.json and
+    <name>/skills/<name>/SKILL.md), named after the manifest's "name".
+    """
     skill_dir = skill_dir.resolve()
     if not (skill_dir / "SKILL.md").is_file():
         raise SystemExit(f"{skill_dir} has no SKILL.md")
@@ -49,6 +81,21 @@ def package(skill_dir: Path, out: Path, require_data: bool = True, max_mb: float
         raise SystemExit(f"{data_dir} has no database; run build/build_db.py first")
 
     files = skill_files(skill_dir)
+    manifest_bytes = None
+    prefix = ""
+    if manifest is not None:
+        manifest_bytes = plugin_manifest(manifest, version)
+        plugin_name = json.loads(manifest_bytes)["name"]
+        prefix = f"{plugin_name}/skills/"
+        # Other files in the plugin folder (README.md, later shared files) go in as they are.
+        plugin_dir = manifest.resolve().parent.parent
+        extras = [(path, f"{plugin_name}/{rel}") for path, rel in
+                  ((p, p.relative_to(plugin_dir).as_posix()) for p in sorted(plugin_dir.rglob("*")))
+                  if path.is_file() and path.resolve() != manifest.resolve()
+                  and path.suffix not in SKIP_SUFFIXES and path.name != ".gitkeep"]
+    else:
+        extras = []
+    # The size limit applies to the skill itself, which is what Claude loads.
     total = sum(path.stat().st_size for path, _ in files)
     if max_mb is not None and total > max_mb * 1e6:
         biggest = sorted(files, key=lambda f: f[0].stat().st_size, reverse=True)[:5]
@@ -59,9 +106,13 @@ def package(skill_dir: Path, out: Path, require_data: bool = True, max_mb: float
 
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        for path, rel in files:
+        if manifest_bytes is not None:
+            zf.writestr(f"{plugin_name}/.claude-plugin/plugin.json", manifest_bytes)
+        for path, rel in extras:
             zf.write(path, rel)
-    return {"files": len(files), "uncompressed": total, "zip": out.stat().st_size}
+        for path, rel in files:
+            zf.write(path, prefix + rel)
+    return {"files": len(files) + len(extras), "uncompressed": total, "zip": out.stat().st_size}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -70,9 +121,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("out", type=Path)
     ap.add_argument("--allow-missing-data", action="store_true")
     ap.add_argument("--max-mb", type=float, help="Fail if the uncompressed skill is larger than this")
+    ap.add_argument("--plugin-manifest", type=Path,
+                    help="Build a Claude Code plugin zip using this plugin.json")
+    ap.add_argument("--version", help="Version to write into the plugin manifest (a leading v is dropped)")
     args = ap.parse_args(argv)
     info = package(args.skill_dir, args.out, require_data=not args.allow_missing_data,
-                   max_mb=args.max_mb)
+                   max_mb=args.max_mb, manifest=args.plugin_manifest, version=args.version)
     print(f"Skill files: {info['files']}, uncompressed {info['uncompressed'] / 1e6:.1f} MB")
     print(f"Wrote {args.out} ({info['zip'] / 1e6:.1f} MB zipped)")
     return 0

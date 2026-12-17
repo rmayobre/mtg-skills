@@ -159,6 +159,33 @@ class BuildTests(unittest.TestCase):
         with zipfile.ZipFile(out) as zf:
             self.assertEqual(sorted(zf.namelist()), ["mtg/SKILL.md", "mtg/data/mtg.sqlite"])
 
+    def test_package_plugin(self):
+        skill = Path(self.tmp.name) / "plugin-src" / "mtg"
+        (skill / "data").mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: mtg\n---\n", encoding="utf-8")
+        (skill / "data" / "mtg.sqlite").write_bytes(self.en.read_bytes())
+        manifest = ROOT / "plugins" / "mtg" / ".claude-plugin" / "plugin.json"
+        out = Path(self.tmp.name) / "plugin.zip"
+        package_skill.package(skill, out, manifest=manifest, version="v1.2.3")
+        with zipfile.ZipFile(out) as zf:
+            self.assertEqual(sorted(zf.namelist()), [
+                "mtg/.claude-plugin/plugin.json",
+                "mtg/README.md",
+                "mtg/skills/mtg/SKILL.md",
+                "mtg/skills/mtg/data/mtg.sqlite",
+            ])
+            plugin = json.loads(zf.read("mtg/.claude-plugin/plugin.json"))
+        self.assertEqual(plugin["name"], "mtg")
+        self.assertEqual(plugin["version"], "1.2.3")
+
+    def test_marketplace_points_at_plugin_asset(self):
+        # The release workflow uploads mtg-plugin-en.zip; the marketplace must ask for that name.
+        market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        entry = next(p for p in market["plugins"] if p["name"] == "mtg")
+        self.assertEqual(entry["source"]["source"], "archive")
+        self.assertTrue(entry["source"]["url"].endswith("/releases/latest/download/mtg-plugin-en.zip"))
+        self.assertNotIn("version", entry)  # the version comes from plugin.json in the zip
+
 
 if __name__ == "__main__":
     unittest.main()
