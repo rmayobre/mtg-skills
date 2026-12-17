@@ -108,12 +108,31 @@ python3 scripts/mtg.py rules                # table of contents with the effecti
 python3 scripts/mtg.py glossary "first strike"  # glossary definition
 ```
 
-1. For a card interaction, read each card's Oracle text and rulings first
-   (`card NAME --rulings`). Card rulings often answer the question directly.
-2. Find the governing rules with a keyword search, then read them in full by
-   number. Follow "See rule ..." references the text points to.
-3. Answer with the rule numbers you relied on (e.g. "per 702.19b"). Say which
+1. Find the governing rules with a keyword search, then read them in full by
+   number. Follow "See rule ..." references the text points to
+   (`cite NUMBER` prints a rule plus the rules it refers to).
+2. Answer with the rule numbers you relied on (e.g. "per 702.19b"). Say which
    rules version you used if timing matters (`rules` prints the effective date).
+
+### How cards interact
+
+When the user asks what happens when specific cards meet (responses on the
+stack, triggers, "instead" effects, layers, timestamps and dependency,
+state-based actions), read `references/interactions.md` and follow its
+procedure. Start with:
+
+```bash
+python3 scripts/mtg.py interaction "Blood Moon" "Urborg, Tomb of Yawgmoth" --rulings
+python3 scripts/mtg.py cite 613.8 616.1 --follow 1   # rules + the rules they point to
+```
+
+`interaction` prints each card's Oracle text and rulings, the rules its
+wording touches, where the cards meet (same layer, competing replacement
+effects, simultaneous triggers), and a reading list in walkthrough order.
+It is a pattern-matched lead, not a ruling: check the rulings, read the
+rules in full, then answer as numbered steps in game order, each citing the
+rule it rests on. If the outcome depends on timestamps or choices, give
+each case.
 
 Useful sections: 1xx game concepts, 3xx card types, 5xx turn structure,
 6xx spells/abilities/effects (601 casting, 603 triggers, 613 layers, 614-616

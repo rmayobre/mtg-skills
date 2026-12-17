@@ -13,6 +13,7 @@ skills/mtg/
   scripts/mtg.py    # query CLI the model runs inside its sandbox
   scripts/online.py # optional Scryfall / Commander Spellbook lookups (cached, urllib)
   scripts/rules.py  # Comprehensive Rules parser/search used by `mtg.py rules` and `glossary`
+  scripts/interactions.py # `interaction` (cards -> rules reading list) and `cite` (rule + its references)
   scripts/dataset.py # finds, unpacks, and downloads card data (dataset archives); daily update check
   NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it)
   references/       # extra docs the model reads on demand
@@ -36,6 +37,7 @@ tests/
   test_skill.py                       # builds from the fixture and exercises the CLI
   test_online.py                      # online commands against faked HTTP
   test_rules.py                       # rules parsing, encodings, rules/glossary commands
+  test_interactions.py                # interaction/cite commands (fixtures/MagicCompRules.interactions.sample.txt)
   test_fingerprint.py                 # data fingerprint and change detection
   test_dataset.py                     # dataset archives, bundled data, downloads with faked HTTP
 .github/workflows/
