@@ -240,6 +240,49 @@ def scryfall_card(name: str, set_code: str | None = None) -> dict:
     return _slim_card(card)
 
 
+# Scryfall's /cards/collection takes at most 75 identifiers per request.
+COLLECTION_BATCH = 75
+
+
+def scryfall_prices(names: list) -> dict:
+    """Prices for many cards at once: {"cards": {name: slim card}, "not_found": [names]}.
+
+    Uses Scryfall's /cards/collection endpoint (one POST per 75 names), so a
+    whole decklist costs a couple of requests instead of one per card. The
+    printing Scryfall returns is its default one, so prices are typical, not
+    the cheapest printing.
+    """
+    found, not_found = {}, []
+    unique = list(dict.fromkeys(n for n in names if n))
+    for i in range(0, len(unique), COLLECTION_BATCH):
+        batch = unique[i:i + COLLECTION_BATCH]
+        page = request_json(f"{SCRYFALL_API}/cards/collection",
+                            data={"identifiers": [{"name": n} for n in batch]}) or {}
+        by_lower = {n.lower(): n for n in batch}
+        for c in page.get("data") or []:
+            slim = _slim_card(c)
+            # Map the answer back to the name we asked for. Scryfall answers a
+            # face name ("Fire") with the full name ("Fire // Ice").
+            full = (c.get("name") or "")
+            faces = [f.get("name", "") for f in c.get("card_faces") or []]
+            key = by_lower.get(full.lower()) or next(
+                (by_lower[f.lower()] for f in faces if f.lower() in by_lower), full)
+            found[key] = slim
+        not_found += [x.get("name") for x in page.get("not_found") or [] if x.get("name")]
+    return {"cards": found, "not_found": not_found}
+
+
+def usd(card: dict):
+    """A card's USD price as a float (non-foil, else foil, else etched), or None."""
+    prices = (card or {}).get("prices") or {}
+    for key in ("usd", "usd_foil", "usd_etched"):
+        try:
+            return float(prices[key])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return None
+
+
 # ---------------------------------------------------------- commander spellbook
 
 def _slim_variant(v: dict) -> dict:
