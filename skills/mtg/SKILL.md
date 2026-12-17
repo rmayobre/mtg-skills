@@ -24,6 +24,9 @@ The data is a separate download that refreshes weekly; the CLI manages it:
   local data is used.
 - Without any local data, the first command tries to download it.
 
+When asked where the data comes from, credit MTGJSON (card data) and Wizards
+of the Coast (rules); `NOTICE.md` has the full credits.
+
 `python3 scripts/mtg.py data` shows which data is in use and its age;
 `data update` checks right now (use it when the user asks for the newest data
 or the data looks out of date). Don't download the data any other way.

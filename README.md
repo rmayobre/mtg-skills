@@ -173,10 +173,27 @@ python3 build/fetch_rules.py --input "MagicCompRules 20261106.txt" --out skills/
 
 If the rules link can't be found during a release, run the workflow manually and set `rules_url`.
 
-## Data and licensing
+## Credits
 
-Card data comes from MTGJSON. The Comprehensive Rules come from Wizards of the
-Coast. Online lookups use the [Scryfall API](https://scryfall.com/docs/api) and
-[Commander Spellbook](https://commanderspellbook.com). Magic: The Gathering card
-text, names, and rules are © Wizards of the Coast. This project is unofficial
-Fan Content and is not approved or endorsed by Wizards of the Coast.
+This project stands on the work of others. Thank you to:
+
+- **[MTGJSON](https://mtgjson.com)** ([GitHub](https://github.com/mtgjson/mtgjson)),
+  by Zach Halpern and the MTGJSON team and contributors, for every bit of card
+  data: Oracle text, legalities, rulings, printings, and sets. MTGJSON data is
+  MIT licensed (Copyright © 2018 – Present, Zach Halpern); its license notice
+  ships in every skill zip and dataset as
+  [`NOTICE.md`](skills/mtg/NOTICE.md). If MTGJSON helps you too, consider
+  supporting it through the links on their site.
+- **[Scryfall](https://scryfall.com)** and its community taggers, for the
+  [API](https://scryfall.com/docs/api) behind prices, images, and function tags.
+- **[Commander Spellbook](https://commanderspellbook.com)** and its contributors,
+  for the combo database.
+- **Wizards of the Coast**, for the [Comprehensive Rules](https://magic.wizards.com/en/rules).
+
+Magic: The Gathering, its card names, text, mana symbols, and rules are
+© Wizards of the Coast LLC. This project is unofficial Fan Content permitted
+under the [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy).
+Not approved/endorsed by Wizards. Portions of the materials used are property
+of Wizards of the Coast. ©Wizards of the Coast LLC.
+
+This repository's own code is under the BSD 3-Clause License ([LICENSE](LICENSE)).

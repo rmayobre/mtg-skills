@@ -112,13 +112,20 @@ class DatasetTests(unittest.TestCase):
 
     def test_archive_layout_and_manifest(self):
         with tarfile.open(self.release / "mtg-dataset-en.tar.xz") as tar:
-            self.assertEqual(sorted(tar.getnames()), ["dataset.json", "mtg.sqlite", "rules.txt"])
+            self.assertEqual(sorted(tar.getnames()), ["NOTICE.md", "dataset.json", "mtg.sqlite", "rules.txt"])
         m = json.loads((self.release / "mtg-dataset-en.json").read_text(encoding="utf-8"))
         self.assertEqual(m["version"], "v2.0.0")
         self.assertEqual(m["language"], "en")
         self.assertEqual(m["schema_version"], dataset.SCHEMA_VERSION)
         self.assertEqual(m["sha256"], dataset.file_sha256(self.release / "mtg-dataset-en.tar.xz"))
         self.assertTrue(m["rules_effective"])
+        self.assertIn("MTGJSON", m["credits"]["card_data"])
+        self.assertIn("MIT", m["credits"]["card_data"])
+
+    def test_skill_ships_mtgjson_license_notice(self):
+        notice = (ROOT / "skills" / "mtg" / "NOTICE.md").read_text(encoding="utf-8")
+        self.assertIn("Copyright © 2018 – Present, Zach Halpern", notice)
+        self.assertIn("The above copyright notice and this permission notice shall be included", notice)
 
     def test_unexpected_archive_members_are_ignored(self):
         evil = self.work / "mtg-dataset-en.tar.xz"

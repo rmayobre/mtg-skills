@@ -23,5 +23,9 @@ a day. Set `MTG_AUTO_UPDATE=0` to turn the check off, or run
 
 Source, releases, and the claude.ai skill zip: https://github.com/rmayobre/mtg-skills
 
-Card data comes from MTGJSON and the rules from Wizards of the Coast. This is
-unofficial Fan Content, not approved or endorsed by Wizards of the Coast.
+Credits: card data comes from [MTGJSON](https://mtgjson.com) by Zach Halpern and
+the MTGJSON team (MIT License; the notice is in `skills/mtg/NOTICE.md`), prices,
+images and tags from [Scryfall](https://scryfall.com), combos from
+[Commander Spellbook](https://commanderspellbook.com), and the Comprehensive Rules
+from Wizards of the Coast. This is unofficial Fan Content permitted under the
+Fan Content Policy. Not approved/endorsed by Wizards.

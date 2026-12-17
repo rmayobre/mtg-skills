@@ -5,6 +5,7 @@ A dataset is one file, ``mtg-dataset-<lang>.tar.xz``, holding:
   dataset.json   what it is: language, version, schema, build date
   mtg.sqlite     the card database built from MTGJSON (build/build_db.py)
   rules.txt      the Comprehensive Rules (build/fetch_rules.py)
+  NOTICE.md      credits, and MTGJSON's MIT license notice that must travel with its data
 
 Every GitHub release attaches one per language, plus a small
 ``mtg-dataset-<lang>.json`` next to it with the archive's sha256. The names
@@ -54,7 +55,7 @@ DATASET_FORMAT = 1
 RELEASES_URL = "https://github.com/rmayobre/mtg-skills/releases"
 DEFAULT_BASE_URL = RELEASES_URL + "/latest/download"
 DEFAULT_LANGUAGE = "en"
-MEMBERS = ("dataset.json", "mtg.sqlite", "rules.txt")
+MEMBERS = ("dataset.json", "mtg.sqlite", "rules.txt", "NOTICE.md")
 
 CHECK_TIMEOUT_SECONDS = 5       # the daily check must not hold up a query for long
 DOWNLOAD_TIMEOUT_SECONDS = 60   # per network read, not for the whole download

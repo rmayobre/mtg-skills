@@ -14,6 +14,7 @@ skills/mtg/
   scripts/online.py # optional Scryfall / Commander Spellbook lookups (cached, urllib)
   scripts/rules.py  # Comprehensive Rules parser/search used by `mtg.py rules` and `glossary`
   scripts/dataset.py # finds, unpacks, and downloads card data (dataset archives); daily update check
+  NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it)
   references/       # extra docs the model reads on demand
   data/             # gitignored. Local builds (mtg.sqlite, rules.txt); the bundle zip puts
                     # mtg-dataset-<lang>.tar.xz here. Never packaged except via --dataset.

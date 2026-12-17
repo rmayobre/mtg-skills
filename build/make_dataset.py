@@ -3,7 +3,7 @@
 
 Writes two files into --out-dir:
 
-  mtg-dataset-<lang>.tar.xz   dataset.json + mtg.sqlite + rules.txt
+  mtg-dataset-<lang>.tar.xz   dataset.json + mtg.sqlite + rules.txt + NOTICE.md
   mtg-dataset-<lang>.json     the same dataset.json plus the archive's name, size
                               and sha256. The skill downloads this small file
                               first to decide whether to fetch the archive.
@@ -38,6 +38,18 @@ sys.path.insert(0, str(ROOT / "skills" / "mtg" / "scripts"))
 import dataset  # noqa: E402  (names and format shared with the skill at runtime)
 import rules as cr  # noqa: E402
 
+# Credits and MTGJSON's MIT license notice. MIT requires the notice to ship with
+# copies of the data, so every archive carries this file.
+NOTICE = ROOT / "skills" / "mtg" / "NOTICE.md"
+CREDITS = {
+    "card_data": "MTGJSON (https://mtgjson.com), by Zach Halpern and the MTGJSON team. "
+                 "MIT License, Copyright (c) 2018-Present Zach Halpern. See NOTICE.md.",
+    "rules": "Magic: The Gathering Comprehensive Rules, Wizards of the Coast "
+             "(https://magic.wizards.com/en/rules).",
+    "notice": "Unofficial Fan Content permitted under the Wizards of the Coast Fan Content Policy. "
+              "Not approved/endorsed by Wizards.",
+}
+
 
 def db_meta(db_path: Path) -> dict:
     db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
@@ -60,6 +72,7 @@ def make(db_path: Path, rules_path, language: str, version: str, out_dir: Path) 
         "mtgjson_version": meta.get("mtgjson_version", ""),
         "mtgjson_date": meta.get("mtgjson_date", ""),
         "rules_effective": cr.load(rules_path).effective if rules_path else None,
+        "credits": CREDITS,
     }
     if info["schema_version"] != dataset.SCHEMA_VERSION:
         raise SystemExit(f"{db_path} has schema {info['schema_version']}, but the skill expects "
@@ -76,6 +89,7 @@ def make(db_path: Path, rules_path, language: str, version: str, out_dir: Path) 
         tar.add(db_path, arcname="mtg.sqlite")
         if rules_path:
             tar.add(rules_path, arcname="rules.txt")
+        tar.add(NOTICE, arcname="NOTICE.md")
 
     sha = hashlib.sha256(archive.read_bytes()).hexdigest()
     manifest = dict(info, archive=archive.name, size=archive.stat().st_size, sha256=sha)

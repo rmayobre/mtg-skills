@@ -320,6 +320,8 @@ jobs:
           - \`mtg-skill.zip\`: the skill without data (downloads it on first use; needs network).
           - \`mtg-dataset-<lang>.tar.xz\`: the card data alone.
 
+          Credits: card data from [MTGJSON](https://mtgjson.com) by Zach Halpern and the MTGJSON team (MIT License; the notice ships as NOTICE.md in every zip and dataset). Prices, images and tags from [Scryfall](https://scryfall.com); combos from [Commander Spellbook](https://commanderspellbook.com); Comprehensive Rules from Wizards of the Coast. Unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards.
+
           Changes since the previous release:
 
           $(cat changes.txt)
