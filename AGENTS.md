@@ -127,6 +127,8 @@ python3 build/package_skill.py skills/mtg dist/mtg-skill-bundle-en.zip --max-mb 
 ## Releasing
 
 Versions are `vX.Y.Z`: X major, Y skill/code changes, Z data refreshes.
+v2.0.0 is the first release with separate data assets; the refresh skips (with
+a warning) while the latest release is a v1.x one, because v1.x code can't build them.
 
 - **Data (Z):** every Monday `release.yml` checks out the latest release's tag,
   rebuilds the data from the latest MTGJSON and Comprehensive Rules, writes

@@ -51,7 +51,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 # They win over datasets so a developer always queries what they just built.
 DEFAULT_DB = DATA_DIR / "mtg.sqlite"
 DEFAULT_RULES = DATA_DIR / "rules.txt"
-# Older releases (before v1.1) shipped only an xz-compressed database here.
+# Older releases (v1.x) shipped only an xz-compressed database here.
 DEFAULT_DB_XZ = DATA_DIR / "mtg.sqlite.xz"
 # Release data now comes as a dataset archive (database + rules), either bundled
 # in data/ or downloaded from GitHub releases. See dataset.py.

@@ -130,6 +130,9 @@ release's tag and, only if banlists, sets, or rules changed, publishes
 `vX.Y.(Z+1)` on that same commit. So a patch release never ships unreleased code,
 and an installed skill keeps getting fresh data without being reinstalled.
 
+v2.0.0 is the first release with separate data downloads (v1.x bundled the
+data inside the skill zip). Weekly refreshes start from it: v2.0.1, v2.0.2, ...
+
 To release skill or code changes, merge them, then run **Actions > Build and
 release skill > Run workflow** with `release` = `minor` (or `major`). That
 builds the branch and publishes `vX.(Y+1).0`. Pushing a `vX.Y.Z` tag yourself

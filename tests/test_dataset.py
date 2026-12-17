@@ -64,7 +64,7 @@ class DatasetTests(unittest.TestCase):
         cls.db = root / "en.sqlite"
         build_db.build(build_db.load_json(FIXTURE), ["English"], cls.db)
         cls.release = root / "release"
-        cls.manifest = make_dataset.make(cls.db, RULES, "en", "v1.1.0", cls.release)
+        cls.manifest = make_dataset.make(cls.db, RULES, "en", "v2.0.0", cls.release)
 
     @classmethod
     def tearDownClass(cls):
@@ -114,7 +114,7 @@ class DatasetTests(unittest.TestCase):
         with tarfile.open(self.release / "mtg-dataset-en.tar.xz") as tar:
             self.assertEqual(sorted(tar.getnames()), ["dataset.json", "mtg.sqlite", "rules.txt"])
         m = json.loads((self.release / "mtg-dataset-en.json").read_text(encoding="utf-8"))
-        self.assertEqual(m["version"], "v1.1.0")
+        self.assertEqual(m["version"], "v2.0.0")
         self.assertEqual(m["language"], "en")
         self.assertEqual(m["schema_version"], dataset.SCHEMA_VERSION)
         self.assertEqual(m["sha256"], dataset.file_sha256(self.release / "mtg-dataset-en.tar.xz"))
@@ -148,7 +148,7 @@ class DatasetTests(unittest.TestCase):
         # The daily check ran once and failed quietly; it isn't retried within the day.
         self.assertEqual(len(fake.urls), 1)
         code, out, err = self.run_cli("info", "--json", fake=fake)
-        self.assertEqual(json.loads(out)["data_version"], "v1.1.0")
+        self.assertEqual(json.loads(out)["data_version"], "v2.0.0")
         self.assertEqual(json.loads(out)["data_source"], "bundled")
 
     def test_auto_update_can_be_turned_off(self):
@@ -166,13 +166,13 @@ class DatasetTests(unittest.TestCase):
         code, out, err = self.run_cli("card", "Sol Ring", "--json", fake=fake)
         self.assertEqual(code, 0, err)
         self.assertEqual(json.loads(out)["name"], "Sol Ring")
-        self.assertIn("Updated card data to v1.1.0", err)
+        self.assertIn("Updated card data to v2.0.0", err)
         self.assertEqual([u.rsplit("/", 1)[1] for u in fake.urls],
                          ["mtg-dataset-en.json", "mtg-dataset-en.tar.xz"])
         code, out, err = self.run_cli("data", "--json", fake=fake)
         status = json.loads(out)
         self.assertEqual(status["in_use"]["source"], "downloaded")
-        self.assertEqual(status["latest_release_data"], "v1.1.0")
+        self.assertEqual(status["latest_release_data"], "v2.0.0")
 
     def test_no_data_and_no_network_explains(self):
         code, out, err = self.run_cli("card", "Sol Ring")
@@ -188,12 +188,12 @@ class DatasetTests(unittest.TestCase):
         import sqlite3
         with sqlite3.connect(db2) as c:
             c.execute("UPDATE meta SET value = '2999-01-01T00:00:00+00:00' WHERE key = 'built_at'")
-        make_dataset.make(db2, RULES, "en", "v1.1.1", newer)
+        make_dataset.make(db2, RULES, "en", "v2.0.1", newer)
         code, out, err = self.run_cli("data", "update", fake=FakeRelease(newer))
         self.assertEqual(code, 0, err)
-        self.assertIn("Downloaded card data v1.1.1", out)
+        self.assertIn("Downloaded card data v2.0.1", out)
         code, out, _ = self.run_cli("info", "--json")
-        self.assertEqual(json.loads(out)["data_version"], "v1.1.1")
+        self.assertEqual(json.loads(out)["data_version"], "v2.0.1")
         # Asking again finds nothing newer.
         code, out, _ = self.run_cli("data", "update", fake=FakeRelease(newer))
         self.assertIn("up to date", out)

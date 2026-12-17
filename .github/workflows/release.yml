@@ -120,7 +120,7 @@ jobs:
 
           if [ "$MODE" = "data" ] && [ -n "$latest" ]; then
             if ! gh release view "$latest" --json assets --jq '.assets[].name' | grep -qx 'mtg-dataset-en.json'; then
-              echo "::warning::$latest predates separate data downloads, so its code can't build a data refresh. Publish a skill release first (Run workflow, release = minor)."
+              echo "::warning::$latest predates separate data downloads, so its code can't build a data refresh. Publish a skill release first (Run workflow, release = major for v2.0.0, the first release with separate data downloads)."
               echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -208,7 +208,7 @@ jobs:
             major) tag="v$((major + 1)).0.0"; target="$GITHUB_SHA" ;;
             data)
               if [ -z "$LATEST" ]; then
-                echo "::warning::No release yet; publish one with release = minor first."
+                echo "::warning::No release yet; publish one with release = major or minor first."
               elif [ "$status" -eq 1 ]; then
                 tag="v$major.$minor.$((patch + 1))"
                 # Skip past tags that exist without a release.
