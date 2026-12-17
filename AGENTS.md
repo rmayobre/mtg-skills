@@ -13,6 +13,8 @@ skills/mtg/
   scripts/mtg.py    # query CLI the model runs inside its sandbox
   scripts/online.py # optional Scryfall / Commander Spellbook lookups (cached, urllib)
   scripts/rules.py  # Comprehensive Rules parser/search used by `mtg.py rules` and `glossary`
+  scripts/edhrec.py # `edhrec` command: EDHREC commander recommendations (online, via online.py)
+  scripts/limited.py # `limited` command: 17Lands draft ratings, pick order, sealed builds (online)
   scripts/dataset.py # finds, unpacks, and downloads card data (dataset archives); daily update check
   NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it)
   references/       # extra docs the model reads on demand
@@ -35,6 +37,7 @@ tests/
   fixtures/MagicCompRules.sample.txt  # tiny hand-made Comprehensive Rules sample
   test_skill.py                       # builds from the fixture and exercises the CLI
   test_online.py                      # online commands against faked HTTP
+  test_recs.py                        # edhrec and limited commands against faked HTTP
   test_rules.py                       # rules parsing, encodings, rules/glossary commands
   test_fingerprint.py                 # data fingerprint and change detection
   test_dataset.py                     # dataset archives, bundled data, downloads with faked HTTP
@@ -54,7 +57,8 @@ tests/
 - **Offline first.** The point of bundling data is avoiding per-IP API rate
   limits (Scryfall etc.), so the offline commands never touch the network.
   Network calls live only in `scripts/online.py` (the opt-in `scryfall`,
-  `price`, and `combos` commands) and `scripts/dataset.py` (data downloads:
+  `price`, and `combos` commands, plus `edhrec.py` and `limited.py`, which
+  fetch through `online.request_json`) and `scripts/dataset.py` (data downloads:
   at most one small check a day, `MTG_AUTO_UPDATE=0` turns it off, failures
   are silent and fall back to local data). They must cache responses, space out
   requests, send a generic User-Agent (no user details), fail with a clear

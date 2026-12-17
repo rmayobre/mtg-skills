@@ -1,6 +1,6 @@
 ---
 name: mtg
-description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), and help build or check decks, using offline data, plus optional online lookups for card prices and images, Scryfall function tags (otag:ramp), and Commander Spellbook combos. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, or deckbuilding.
+description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), and help build or check decks, using offline data, plus optional online lookups for card prices and images, Scryfall function tags (otag:ramp), Commander Spellbook combos, EDHREC Commander recommendations (popular and high-synergy cards for a commander), and 17Lands draft/sealed ratings (pick order, pack picks, sealed pool builds). Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, deckbuilding, what to play with a commander, or drafting/sealed.
 ---
 
 # Magic: The Gathering card data
@@ -132,9 +132,10 @@ bundled.
 3. Read the actual Oracle text of anything you recommend with `card`.
 4. Write the list to a file and run `deck FILE --format FORMAT` before
    presenting it. Fix every problem it reports.
-5. For Commander, if the network works, run `combos --deck FILE` and mention
-   combos the deck has or is one card away from. Note any infinite combo the
-   user may not want at their table.
+5. For Commander, if the network works, run `edhrec COMMANDER` early to see
+   what real decks play (step 2), and `combos --deck FILE` at the end to
+   mention combos the deck has or is one card away from. Note any infinite
+   combo the user may not want at their table.
 
 ## Online lookups (optional, need network)
 
@@ -172,6 +173,53 @@ python3 scripts/mtg.py combos --query 'result:"Infinite mana" coloridentity<=g'
   `backend.commanderspellbook.com`, then answer from the offline data.
 - Do not fetch these APIs any other way (curl, web search) to get around a
   failure.
+
+## Commander recommendations (EDHREC, online)
+
+```bash
+python3 scripts/mtg.py edhrec "Atraxa, Grand Unifier"              # high synergy, top, game changers, new
+python3 scripts/mtg.py edhrec "Tymna the Weaver" --partner "Thrasios, Triton Hero"
+python3 scripts/mtg.py edhrec "Atraxa, Grand Unifier" --theme proliferate --budget budget
+python3 scripts/mtg.py edhrec "Atraxa, Grand Unifier" --deck decklist.txt --sort synergy  # upgrades
+python3 scripts/mtg.py edhrec "Atraxa, Grand Unifier" --average > avg.txt   # EDHREC's average deck
+```
+
+- Inclusion = share of decks that could play the card that do. Synergy =
+  how much more often it appears with this commander than in other decks of
+  its colors. High synergy finds the commander's real theme; high inclusion
+  finds staples. Say which you are showing.
+- `--deck` leaves out cards the deck already has: use it for "what should I
+  add". `--category creatures|lands|manaartifacts|...` or `--all` for more lists.
+  The output lists the commander's themes; pass one with `--theme SLUG`.
+- Cards flagged `not legal in Commander` must not be recommended.
+- Read the Oracle text of anything you recommend with `card`, and run
+  `deck FILE --format commander` on any list you hand over (`--average` too).
+
+## Draft and sealed (17Lands, online)
+
+```bash
+python3 scripts/mtg.py limited ratings FDN --limit 40          # best cards by GIH WR, with grades
+python3 scripts/mtg.py limited ratings FDN --rarity common --card-color R
+python3 scripts/mtg.py limited colors FDN                      # archetype win rates
+python3 scripts/mtg.py limited pick FDN "Card A" "Card B" "Card C" --pool picks.txt --pick 3
+python3 scripts/mtg.py limited pool FDN pool.txt               # sealed: best colors + a 40-card build
+```
+
+- Set codes are 17Lands' (usually the set code). The default event is
+  `PremierDraft`; pass `--format Sealed` or `TradDraft` when asked.
+- `pick`: give every card in the pack. With `--pool` (cards already picked)
+  or `--colors WU` it marks on-color cards; with `--pick N` it flags cards
+  likely to wheel. Recommend the top card unless an on-color card is close.
+- `pool`: reads a list like `deck` does. It ranks the color pairs and prints
+  23 spells plus 17 basics; review it (creature count, curve, removal,
+  splash candidates) before presenting, and check it with `deck`.
+- Grades are this skill's, from GIH WR relative to the set (A+ is about 2
+  standard deviations above average); cards with few games get `?`. Early in
+  a set the data is thin, so say so. See `references/limited.md` for the
+  metrics.
+- On "online lookup failed", say 17Lands/EDHREC data was unavailable and
+  that the user can allow `www.17lands.com` / `json.edhrec.com` for code
+  execution; then judge cards from their Oracle text.
 
 ## What the data does not have
 

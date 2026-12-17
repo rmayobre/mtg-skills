@@ -44,6 +44,24 @@ requests spaced out, as Scryfall asks.
 The optional `combos` command uses [Commander Spellbook](https://commanderspellbook.com),
 a community-maintained database of Commander combos.
 
+## EDHREC (online Commander recommendations)
+
+The optional `edhrec` command reads the public JSON pages behind
+[EDHREC](https://edhrec.com), which counts cards in public Commander decklists.
+Inclusion and synergy numbers are EDHREC's. EDHREC offers no official API, so
+the command fetches one page per question, caches it for a day, spaces requests
+out, and links back to the EDHREC page. This project is not affiliated with
+EDHREC; please support them at edhrec.com.
+
+## 17Lands (online draft and sealed ratings)
+
+The optional `limited` command uses card and color ratings from
+[17Lands](https://www.17lands.com), built from game data that MTG Arena players
+share through the 17Lands tracker. Win rates, ALSA and ATA are 17Lands'
+numbers; the letter grades are computed by this skill from them. Requests are
+cached for a day and spaced out. This project is not affiliated with 17Lands;
+please support them at 17lands.com.
+
 ## Wizards of the Coast (Comprehensive Rules)
 
 The Comprehensive Rules are published by Wizards of the Coast at

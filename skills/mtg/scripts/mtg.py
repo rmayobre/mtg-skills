@@ -21,6 +21,8 @@ Online (need network; see online.py):
   scryfall QUERY       Scryfall search syntax, incl. function tags (otag:ramp)
   price NAME           Today's prices, image and purchase links from Scryfall
   combos               Commander Spellbook combos for cards or a decklist
+  edhrec COMMANDER     EDHREC popular/high-synergy cards for a commander (see edhrec.py)
+  limited ACTION SET   17Lands draft ratings, pick order, sealed pool builds (see limited.py)
 
 Add --json to any command for machine-readable output.
 """
@@ -43,6 +45,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dataset  # noqa: E402  (sibling module: finds, unpacks, and updates card data)
+import edhrec  # noqa: E402  (sibling module: EDHREC commander recommendations, online)
+import limited  # noqa: E402  (sibling module: 17Lands draft/sealed helper, online)
 import online  # noqa: E402  (sibling module, stdlib only)
 import rules as cr  # noqa: E402  (sibling module: Comprehensive Rules parser)
 
@@ -888,7 +892,7 @@ def cmd_combos(conn, args):
     print("\n".join(lines))
 
 
-ONLINE_COMMANDS = {"scryfall", "price", "combos"}
+ONLINE_COMMANDS = {"scryfall", "price", "combos", "edhrec", "limited"}
 
 
 # ------------------------------------------------------------- rules commands
@@ -1080,6 +1084,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--commander", action="append", help="Commander name (if not in the list)")
     p.add_argument("--limit", type=int, default=10)
     p.set_defaults(func=cmd_combos)
+
+    # EDHREC and 17Lands commands live in their own modules; they get mtg.py's helpers via ctx.
+    ctx = argparse.Namespace(parse_deck=parse_deck, resolve_name=resolve_name, emit=emit, UsageError=UsageError)
+    edhrec.register(sub, common, ctx)
+    limited.register(sub, common, ctx)
 
     # Rules commands read data/rules.txt and do not need the card database.
     p = sub.add_parser("rules", parents=[common], help="Comprehensive Rules by number or keyword",
