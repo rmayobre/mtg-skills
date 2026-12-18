@@ -16,7 +16,8 @@ skills/mtg/
   scripts/edhrec.py # `edhrec` command: EDHREC commander recommendations (online, via online.py)
   scripts/limited.py # `limited` command: 17Lands draft ratings, pick order, sealed builds (online)
   scripts/dataset.py # finds, unpacks, and downloads card data (dataset archives); daily update check
-  NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it)
+  NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it,
+                    # and keep its MIT text in sync with THIRD_PARTY_LICENSES.md; a test checks)
   references/       # extra docs the model reads on demand
   data/             # gitignored. Local builds (mtg.sqlite, rules.txt); the bundle zip puts
                     # mtg-dataset-<lang>.tar.xz here. Never packaged except via --dataset.
