@@ -41,6 +41,11 @@ SEVENTEEN_LANDS = "https://www.17lands.com"
 CREDIT = ("Data: 17Lands (https://www.17lands.com), CC BY 4.0. "
           "Grades, rankings and builds are computed by this skill from it.")
 
+
+def page_url(path: str, **params) -> str:
+    """The 17Lands web page (not the JSON) that shows the same numbers."""
+    return f"{SEVENTEEN_LANDS}{path}?{urllib.parse.urlencode({k: v for k, v in params.items() if v})}"
+
 NETWORK_HELP = (
     "This sandbox could not reach www.17lands.com. Draft ratings need network access: "
     "in Claude, turn on network access for code execution (Settings > Capabilities) and "
@@ -146,7 +151,8 @@ def card_ratings(set_code: str, fmt: str = "PremierDraft", colors: str | None = 
     stats = add_grades(cards)
     return {"set": set_code.upper(), "format": fmt, "colors": params["colors"],
             "start_date": params["start_date"], "end_date": end, "user_group": user_group or "all",
-            "url": f"{SEVENTEEN_LANDS}/card_ratings?expansion={set_code.upper()}&format={fmt}",
+            "url": page_url("/card_ratings", expansion=set_code.upper(), format=fmt, colors=params["colors"],
+                            start_date=params["start_date"], user_group=params["user_group"]),
             **stats, "cards": cards}
 
 
@@ -173,7 +179,9 @@ def color_ratings(set_code: str, fmt: str = "PremierDraft", start: str | None = 
                      "win_rate": _pct((r.get("wins") or 0) / games) if games else None})
     rows.sort(key=lambda r: r["win_rate"] if r["win_rate"] is not None else -1, reverse=True)
     return {"set": set_code.upper(), "format": fmt, "start_date": params["start_date"],
-            "end_date": end, "archetypes": rows}
+            "end_date": end, "archetypes": rows,
+            "url": page_url("/color_ratings", expansion=set_code.upper(), event_type=fmt,
+                            start_date=params["start_date"], combine_splash="true")}
 
 
 # ------------------------------------------------------------------ name lookup
@@ -265,7 +273,7 @@ def build_pool(entries: list[tuple[str, int]], ratings: dict, conn=None, spells:
             if pips <= 1:
                 splash.append({"name": c["name"], "color": "".join(extra), "grade": c["grade"]})
     unrated = sorted({c["name"] for c in cards if c["rating"] is None and not c["land"]})
-    return {"set": ratings["set"], "format": ratings["format"], "cards": len(cards),
+    return {"set": ratings["set"], "format": ratings["format"], "cards": len(cards), "url": ratings["url"],
             "builds": builds, "splash": splash, "unrated": unrated}
 
 
@@ -358,7 +366,8 @@ def cmd_limited(conn, args, ctx) -> None:
     emit = ctx.emit
 
     def credited_emit(args_, data, text):
-        emit(args_, dict(data, source=CREDIT), text + "\n" + CREDIT)
+        source = online.source_line("17Lands", SEVENTEEN_LANDS, data.get("url"))
+        emit(args_, dict(data, source=source, credit=CREDIT), text + "\n" + source + "\n" + CREDIT)
 
     ctx = type(ctx)(**dict(vars(ctx), emit=credited_emit))
     _run_limited(conn, args, ctx)
@@ -430,7 +439,7 @@ def _run_limited(conn, args, ctx) -> None:
         cards = sorted(cards, key=lambda c: (c[key] is None, -(c[key] or 0) if reverse else (c[key] or 0)))
         shown = cards[: args.limit]
         out = dict(ratings, cards=shown)
-        ctx.emit(args, out, "\n".join([head, ratings["url"]] + [_rating_line(c) for c in shown]))
+        ctx.emit(args, out, "\n".join([head] + [_rating_line(c) for c in shown]))
         return
 
     # pick
@@ -449,7 +458,7 @@ def _run_limited(conn, args, ctx) -> None:
         wheel = bool(args.pick and r["alsa"] and r["alsa"] >= args.pick + 8)
         ranked.append(dict(r, on_color=on_color if colors else None, may_wheel=wheel))
     ranked.sort(key=lambda c: -(c["gih_wr"] if c["gih_wr"] is not None else 0))
-    res = {"set": set_code, "format": ratings["format"], "your_colors": colors or None,
+    res = {"set": set_code, "format": ratings["format"], "url": ratings["url"], "your_colors": colors or None,
            "ranked": ranked, "not_found": missing}
     lines = [head]
     if colors:

@@ -141,6 +141,7 @@ class OnlineTests(unittest.TestCase):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(req.full_url).query)
         self.assertEqual(query["q"], ["otag:ramp id<=c"])
         self.assertEqual(query["order"], ["edhrec"])
+        self.assertTrue(result["source"].startswith("Source: Scryfall (https://scryfall.com) — https://scryfall.com/search?q=otag%3Aramp"))
         self.assertTrue(req.get_header("User-agent"))
         self.assertIn("application/json", req.get_header("Accept"))
 
@@ -169,6 +170,7 @@ class OnlineTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("$1.50", out)
             self.assertIn("https://cards.scryfall.io/normal/sol.jpg", out)
+            self.assertIn("Source: Scryfall (https://scryfall.com) — https://scryfall.com/card/c21/263/sol-ring", out)
         self.assertEqual(len(fake.requests), 1)
 
     def test_price_works_without_database(self):
@@ -207,6 +209,8 @@ class OnlineTests(unittest.TestCase):
         self.assertIn("Sol Ring + Atraxa, Grand Unifier + [An untapper]", out)
         self.assertIn("Infinite colorless mana", out)
         self.assertIn("https://commanderspellbook.com/combo/1-2/", out)
+        self.assertIn("Source: Commander Spellbook (https://commanderspellbook.com) — "
+                      "https://commanderspellbook.com/search/?q=card%3A%22Sol+Ring%22", out)
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(fake.requests[0].full_url).query)
         self.assertEqual(query["q"], ['card:"Sol Ring" coloridentity<=wubg'])
 
@@ -225,6 +229,7 @@ class OnlineTests(unittest.TestCase):
         self.assertEqual(result["included"][0]["produces"], ["Win the game"])
         self.assertEqual(result["almost_included"][0]["missing"], ["Black Lotus"])
         self.assertEqual(result["almost_with_more_colors"], 1)
+        self.assertIn("https://commanderspellbook.com/find-my-combos/", result["source"])
         req = fake.requests[0]
         self.assertEqual(req.get_method(), "POST")
         body = json.loads(req.data.decode("utf-8"))

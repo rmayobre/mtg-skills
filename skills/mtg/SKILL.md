@@ -137,6 +137,18 @@ bundled.
    mention combos the deck has or is one card away from. Note any infinite
    combo the user may not want at their table.
 
+## Cite websites you used
+
+Whenever an answer uses information from a website (Scryfall, Commander
+Spellbook, EDHREC, 17Lands), link that site's homepage and the exact page the
+information came from. Every online command ends with a line like
+`Source: EDHREC (https://edhrec.com) — https://edhrec.com/commanders/...`
+(`source` in `--json`); copy both links into your answer, e.g.
+"Source: [EDHREC](https://edhrec.com) ([Atraxa page](https://edhrec.com/commanders/...))".
+Per-card and per-combo links in the output are better still when you discuss
+one card or combo. Offline answers need no website link; credit MTGJSON or the
+Comprehensive Rules when asked where the data comes from.
+
 ## Online lookups (optional, need network)
 
 Three commands call free public APIs for what the offline data lacks. Use the

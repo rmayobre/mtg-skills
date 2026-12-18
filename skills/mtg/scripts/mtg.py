@@ -798,18 +798,23 @@ def _price_text(prices: dict) -> str:
 
 def cmd_scryfall(conn, args):
     result = online.scryfall_search(" ".join(args.query), args.order, args.limit, args.unique)
+    source = online.source_line("Scryfall", online.SCRYFALL_SITE, result["url"])
     if args.json:
-        emit(args, result, "")
+        emit(args, dict(result, source=source), "")
         return
     cards = result["cards"]
     if not cards:
         print("Scryfall: no cards matched.")
+        print(source)
         return
     print(f"Scryfall: {result['total']} card(s) match; showing {len(cards)}.")
     for c in cards:
         print(f"{c['name']}  {c['mana_cost'] or ''}  — {c['type_line']}  [{_price_text(c['prices'])}]")
         if args.show_text and c["oracle_text"]:
             print("    " + c["oracle_text"].replace("\n", "\n    "))
+        if c.get("scryfall_uri"):
+            print(f"    {c['scryfall_uri']}")
+    print(source)
 
 
 def cmd_price(conn, args):
@@ -823,7 +828,9 @@ def cmd_price(conn, args):
     lines.append(f"Scryfall: {c['scryfall_uri']}")
     for shop, url in c["purchase_uris"].items():
         lines.append(f"Buy ({shop}): {url}")
-    emit(args, c, "\n".join(lines))
+    source = online.source_line("Scryfall", online.SCRYFALL_SITE, c["scryfall_uri"])
+    lines.append(source)
+    emit(args, dict(c, source=source), "\n".join(lines))
 
 
 def _format_combo(v: dict) -> list[str]:
@@ -860,8 +867,9 @@ def cmd_combos(conn, args):
             return out
 
         result = online.spellbook_find_my_combos(canon(main_cards), canon(commanders), args.limit)
+        source = online.source_line("Commander Spellbook", online.SPELLBOOK_SITE, result["url"])
         if args.json:
-            emit(args, result, "")
+            emit(args, dict(result, source=source), "")
             return
         lines = [f"Deck identity: {result['identity'] or '?'}",
                  f"Combos in the deck ({len(result['included'])}):"]
@@ -872,6 +880,7 @@ def cmd_combos(conn, args):
             lines += _format_combo(v)
         if result["almost_with_more_colors"]:
             lines.append(f"({result['almost_with_more_colors']} more need colors outside the deck's identity)")
+        lines.append(source)
         print("\n".join(lines))
         return
 
@@ -883,12 +892,14 @@ def cmd_combos(conn, args):
     if not terms:
         raise UsageError("Give --card NAME, --query Q, or --deck FILE")
     result = online.spellbook_search(" ".join(terms), args.limit)
+    source = online.source_line("Commander Spellbook", online.SPELLBOOK_SITE, result["url"])
     if args.json:
-        emit(args, result, "")
+        emit(args, dict(result, source=source), "")
         return
     lines = [f"Commander Spellbook: {result['total']} combo(s) for {result['query']}; showing {len(result['combos'])}."]
     for v in result["combos"]:
         lines += _format_combo(v)
+    lines.append(source)
     print("\n".join(lines))
 
 

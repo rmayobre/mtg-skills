@@ -165,6 +165,7 @@ class EdhrecTests(RecsTestBase):
         # Black Lotus is banned in Commander in the offline data, so it is flagged.
         self.assertIn("Black Lotus  (18% of 5000 decks, +20% synergy)  [not legal in Commander", out)
         self.assertIn("Proliferate [proliferate] 1200", out)
+        self.assertIn("Source: EDHREC (https://edhrec.com) — https://edhrec.com/commanders/atraxa-grand-unifier", out)
         self.assertEqual(urllib.parse.urlsplit(fake.requests[0].full_url).netloc, "json.edhrec.com")
 
     def test_sort_by_synergy_merges_lists_and_skips_deck_cards(self):
@@ -228,9 +229,12 @@ class LimitedTests(RecsTestBase):
         code, out, err = self.run_cli("limited", "ratings", "one", "--limit", "3")
         self.assertEqual(code, 0, err)
         lines = out.splitlines()
-        self.assertTrue(lines[2].startswith("A+  Atraxa, Grand Unifier  [WUBG M]  GIH 66%"), lines[2])
+        self.assertTrue(lines[1].startswith("A+  Atraxa, Grand Unifier  [WUBG M]  GIH 66%"), lines[1])
         self.assertEqual(len(lines), 6)
-        # CC BY 4.0 attribution on every answer, text and JSON.
+        # Homepage + the exact 17Lands page, then the CC BY 4.0 attribution.
+        self.assertTrue(lines[-2].startswith("Source: 17Lands (https://www.17lands.com) — "
+                                             "https://www.17lands.com/card_ratings?expansion=ONE&format=PremierDraft"),
+                        lines[-2])
         self.assertEqual(lines[-1], limited.CREDIT)
         self.assertIn("CC BY 4.0", lines[-1])
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(fake.requests[0].full_url).query)
@@ -244,7 +248,8 @@ class LimitedTests(RecsTestBase):
         code, out, err = self.run_cli("limited", "ratings", "ONE", "--card-color", "C", "--json")
         self.assertEqual(code, 0, err)
         result = json.loads(out)
-        self.assertEqual(result["source"], limited.CREDIT)
+        self.assertEqual(result["credit"], limited.CREDIT)
+        self.assertIn("https://www.17lands.com/card_ratings?", result["source"])
         cards = result["cards"]
         self.assertEqual([c["name"] for c in cards], ["Sol Ring", "Black Lotus", "Forest"])
         self.assertIsNone(cards[-1]["grade"])  # 10 games is too few to grade
@@ -261,6 +266,7 @@ class LimitedTests(RecsTestBase):
         rows = json.loads(out)["archetypes"]
         self.assertEqual([r["colors"] for r in rows], ["R", "BR", "WU"])
         self.assertEqual(rows[1]["win_rate"], 58.0)
+        self.assertIn("https://www.17lands.com/color_ratings?expansion=ONE", json.loads(out)["source"])
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(fake.requests[0].full_url).query)
         self.assertEqual(q["event_type"], ["PremierDraft"])
         self.assertEqual(q["start_date"], ["2016-01-01"])  # no offline data: everything

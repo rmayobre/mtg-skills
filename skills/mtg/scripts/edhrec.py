@@ -266,7 +266,9 @@ def cmd_edhrec(conn, args, ctx) -> None:
         lines.append("")
         lines.append("Deck")
         lines += [f"{q} {n}" for q, n in deck["cards"] if n not in names]
-        ctx.emit(args, deck, "\n".join(lines))
+        source = online.source_line("EDHREC", EDHREC_SITE, deck["url"])
+        lines.append("// " + source)
+        ctx.emit(args, dict(deck, source=source), "\n".join(lines))
         return
 
     page = commander_page(names, args.theme, args.budget)
@@ -301,7 +303,8 @@ def cmd_edhrec(conn, args, ctx) -> None:
         for c in cl["cards"]:
             c["commander_legal"] = c["name"] not in flagged if conn is not None else None
 
-    result = dict(page, lists=lists)
+    source = online.source_line("EDHREC", EDHREC_SITE, page["url"])
+    result = dict(page, lists=lists, source=source)
     head = f"EDHREC: {page['commander']}"
     if page["theme"]:
         head += f", theme {page['theme']}"
@@ -321,4 +324,5 @@ def cmd_edhrec(conn, args, ctx) -> None:
         top = sorted(page["themes"], key=lambda t: -(t["decks"] or 0))[:10]
         lines.append("Themes (use --theme SLUG): " + ", ".join(
             f"{t['name']} [{t['slug']}]" + (f" {t['decks']}" if t["decks"] else "") for t in top))
+    lines.append(source)
     ctx.emit(args, result, "\n".join(lines))

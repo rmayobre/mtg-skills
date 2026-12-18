@@ -33,6 +33,13 @@ from pathlib import Path
 SCRYFALL_API = "https://api.scryfall.com"
 SPELLBOOK_API = "https://backend.commanderspellbook.com"
 SPELLBOOK_SITE = "https://commanderspellbook.com"
+SCRYFALL_SITE = "https://scryfall.com"
+
+
+def source_line(site: str, home: str, page: str | None = None) -> str:
+    """The line every online answer ends with: the site's homepage and, when known,
+    the exact page the information came from (so Claude can cite both)."""
+    return f"Source: {site} ({home})" + (f" — {page}" if page and page != home else "")
 
 # Scryfall asks every client to send a User-Agent and an Accept header.
 # A generic client name is used on purpose: no user details leave the sandbox.
@@ -226,7 +233,8 @@ def scryfall_search(query: str, order: str = "edhrec", limit: int = 25, unique: 
         total = page.get("total_cards", total)
         cards += [_slim_card(c) for c in page.get("data", [])]
         url = page.get("next_page") if page.get("has_more") else None
-    return {"query": query, "total": total, "cards": cards[:limit]}
+    return {"query": query, "total": total, "cards": cards[:limit],
+            "url": f"{SCRYFALL_SITE}/search?{urllib.parse.urlencode({'q': query, 'order': order, 'unique': unique})}"}
 
 
 def scryfall_card(name: str, set_code: str | None = None) -> dict:
@@ -265,6 +273,7 @@ def spellbook_search(query: str, limit: int = 10) -> dict:
     page = request_json(f"{SPELLBOOK_API}/variants/?{params}") or {}
     return {
         "query": query,
+        "url": f"{SPELLBOOK_SITE}/search/?{urllib.parse.urlencode({'q': query})}",
         "total": page.get("count", 0),
         "combos": [_slim_variant(v) for v in page.get("results") or []],
     }
@@ -288,6 +297,7 @@ def spellbook_find_my_combos(main: dict, commanders: dict, limit: int = 20) -> d
         slim["missing"] = [c for c in slim["cards"] if c not in in_deck]
         almost.append(slim)
     return {
+        "url": f"{SPELLBOOK_SITE}/find-my-combos/",
         "identity": results.get("identity"),
         "included": [_slim_variant(v) for v in results.get("included") or []],
         "almost_included": almost,
