@@ -33,6 +33,17 @@ from pathlib import Path
 SCRYFALL_API = "https://api.scryfall.com"
 SPELLBOOK_API = "https://backend.commanderspellbook.com"
 SPELLBOOK_SITE = "https://commanderspellbook.com"
+SCRYFALL_SITE = "https://scryfall.com"
+
+
+def scryfall_search_url(query: str) -> str:
+    """The scryfall.com page that shows the same search, for citing in answers."""
+    return f"{SCRYFALL_SITE}/search?{urllib.parse.urlencode({'q': query})}"
+
+
+def source_line(site: str, page: str | None = None) -> str:
+    """'Source: <homepage>' plus the exact page when there is one."""
+    return f"Source: {site}" + (f" ({page})" if page else "")
 
 # Scryfall asks every client to send a User-Agent and an Accept header.
 # A generic client name is used on purpose: no user details leave the sandbox.
@@ -227,7 +238,7 @@ def scryfall_search(query: str, order: str = "edhrec", limit: int = 25, unique: 
         total = page.get("total_cards", total)
         cards += [_slim_card(c) for c in page.get("data", [])]
         url = page.get("next_page") if page.get("has_more") else None
-    return {"query": query, "total": total, "cards": cards[:limit]}
+    return {"query": query, "total": total, "cards": cards[:limit], "url": scryfall_search_url(query)}
 
 
 def scryfall_card(name: str, set_code: str | None = None) -> dict:
@@ -239,6 +250,49 @@ def scryfall_card(name: str, set_code: str | None = None) -> dict:
     if card is None:
         raise OnlineError(f"Scryfall found no card named {name!r}" + (f" in set {set_code}" if set_code else ""))
     return _slim_card(card)
+
+
+# Scryfall's /cards/collection takes at most 75 identifiers per request.
+COLLECTION_BATCH = 75
+
+
+def scryfall_prices(names: list) -> dict:
+    """Prices for many cards at once: {"cards": {name: slim card}, "not_found": [names]}.
+
+    Uses Scryfall's /cards/collection endpoint (one POST per 75 names), so a
+    whole decklist costs a couple of requests instead of one per card. The
+    printing Scryfall returns is its default one, so prices are typical, not
+    the cheapest printing.
+    """
+    found, not_found = {}, []
+    unique = list(dict.fromkeys(n for n in names if n))
+    for i in range(0, len(unique), COLLECTION_BATCH):
+        batch = unique[i:i + COLLECTION_BATCH]
+        page = request_json(f"{SCRYFALL_API}/cards/collection",
+                            data={"identifiers": [{"name": n} for n in batch]}) or {}
+        by_lower = {n.lower(): n for n in batch}
+        for c in page.get("data") or []:
+            slim = _slim_card(c)
+            # Map the answer back to the name we asked for. Scryfall answers a
+            # face name ("Fire") with the full name ("Fire // Ice").
+            full = (c.get("name") or "")
+            faces = [f.get("name", "") for f in c.get("card_faces") or []]
+            key = by_lower.get(full.lower()) or next(
+                (by_lower[f.lower()] for f in faces if f.lower() in by_lower), full)
+            found[key] = slim
+        not_found += [x.get("name") for x in page.get("not_found") or [] if x.get("name")]
+    return {"cards": found, "not_found": not_found}
+
+
+def usd(card: dict):
+    """A card's USD price as a float (non-foil, else foil, else etched), or None."""
+    prices = (card or {}).get("prices") or {}
+    for key in ("usd", "usd_foil", "usd_etched"):
+        try:
+            return float(prices[key])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return None
 
 
 # ---------------------------------------------------------- commander spellbook

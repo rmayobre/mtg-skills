@@ -1,0 +1,147 @@
+Magic: The Gathering Comprehensive Rules
+
+These rules are effective as of November 6, 2026.
+
+Introduction
+
+Hand-made, abbreviated test fixture for the interaction and cite commands. Rule text is shortened.
+
+Contents
+
+1. Game Concepts
+4. Zones
+6. Spells, Abilities, and Effects
+7. Additional Rules
+
+Glossary
+
+Credits
+
+1. Game Concepts
+
+101. The Magic Golden Rules
+
+101.4. If multiple players would make choices and/or take actions at the same time, the active player makes any choices required, then the next player in turn order (APNAP order).
+
+117. Timing and Priority
+
+117.4. If all players pass in succession, the spell or ability on top of the stack resolves.
+
+117.5. Each time a player would get priority, the game first performs all applicable state-based actions as a single event (see rule 704, “State-Based Actions”).
+
+4. Zones
+
+405. Stack
+
+405.5. When all players pass in succession, the top (last-added) spell or ability on the stack resolves.
+
+6. Spells, Abilities, and Effects
+
+603. Handling Triggered Abilities
+
+603.2. Whenever a game event or game state matches a triggered ability’s trigger event, that ability automatically triggers.
+
+603.3. Once an ability has triggered, its controller puts it on the stack the next time a player would receive priority.
+
+603.3b If multiple abilities have triggered since the last time a player received priority, each player, in APNAP order, puts triggered abilities they control on the stack in any order they choose. (See rule 101.4.)
+
+603.6. Trigger events that involve objects changing zones are called “zone-change triggers.”
+
+603.6a Enters-the-battlefield abilities trigger when a permanent enters the battlefield.
+
+608. Resolving Spells and Abilities
+
+608.2. If the object that’s resolving is an instant spell, a sorcery spell, or an ability, its resolution may involve several steps.
+
+608.2b If the spell or ability specifies targets, it checks whether the targets are still legal.
+
+608.2h If an effect requires information from the game, the answer is determined only once, when the effect is applied.
+
+613. Interaction of Continuous Effects
+
+613.1. The values of an object’s characteristics are determined by applying effects in a series of layers.
+
+613.1d Layer 4: Type-changing effects are applied.
+
+613.1f Layer 6: Ability-adding effects and ability-removing effects are applied.
+
+613.3. Within layers 2–6, apply effects from characteristic-defining abilities first, then all other effects in timestamp order (see rule 613.7). Note that dependency may alter the order (see rule 613.8).
+
+613.4. Within layer 7, apply effects in a series of sublayers.
+
+613.4b Layer 7b: Effects that set power and/or toughness to a specific number or value are applied.
+
+613.4c Layer 7c: Effects and counters that modify power and/or toughness are applied.
+
+613.7. Within a layer or sublayer, determining which order effects are applied in is usually done using a timestamp system.
+
+613.8. Within a layer or sublayer, determining which order effects are applied in is sometimes done using a dependency system.
+
+613.8a An effect is said to “depend on” another if it’s applied in the same layer and applying the other would change the existence of the first effect.
+
+613.8b An effect dependent on one or more other effects waits to apply until just after all of those effects have been applied.
+
+614. Replacement Effects
+
+614.1. Some continuous effects are replacement effects.
+
+614.1a Effects that use the word “instead” are replacement effects.
+
+614.1c Effects that read “[This permanent] enters with . . .” are replacement effects.
+
+614.1d Continuous effects that read “[This permanent] enters . . .” are replacement effects.
+
+614.12. Some replacement effects modify how a permanent enters the battlefield. (See rules 614.1c–d.)
+
+616. Interaction of Replacement and/or Prevention Effects
+
+616.1. If two or more replacement and/or prevention effects are attempting to modify the way an event affects an object or player, the affected object’s controller chooses one to apply.
+
+616.1e Any of the applicable replacement and/or prevention effects may be chosen.
+
+7. Additional Rules
+
+701. Keyword Actions
+
+701.13. Exile
+
+701.13a To exile an object is to move it to the exile zone from wherever it is.
+
+701.21. Sacrifice
+
+701.21a To sacrifice a permanent, its controller moves it from the battlefield directly to its owner’s graveyard.
+
+702. Keyword Abilities
+
+702.2. Deathtouch
+
+702.2a Deathtouch is a static ability.
+
+702.9. Flying
+
+702.9a Flying is an evasion ability.
+
+702.15. Lifelink
+
+702.15a Lifelink is a static ability.
+
+702.20. Vigilance
+
+702.20a Vigilance is a static ability that modifies the rules for the declare attackers step.
+
+704. State-Based Actions
+
+704.3. Whenever a player would get priority, the game checks for any of the listed conditions for state-based actions.
+
+704.5g If a creature has toughness greater than 0 and lethal damage marked on it, it’s destroyed.
+
+704.5j If two or more legendary permanents with the same name are controlled by the same player, the rest are put into their owners’ graveyards. This is called the “legend rule.”
+
+Glossary
+
+Layer
+A system used to determine the order continuous effects apply in. See rule 613.
+
+Credits
+
+Test fixture only.

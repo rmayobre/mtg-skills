@@ -13,6 +13,12 @@ skills/mtg/
   scripts/mtg.py    # query CLI the model runs inside its sandbox
   scripts/online.py # optional Scryfall / Commander Spellbook lookups (cached, urllib)
   scripts/rules.py  # Comprehensive Rules parser/search used by `mtg.py rules` and `glossary`
+  scripts/interactions.py # `interaction` (cards -> rules reading list) and `cite` (rule + its references)
+  scripts/collection.py # the user's collection: CSV/list import, stored outside the skill
+                    # ($MTG_COLLECTION or ~/.mtg-skill/collection.json), owned/missing math
+  scripts/budget.py # budget swaps: guesses a card's role from Oracle text, builds the Scryfall query
+  scripts/edhrec.py # `edhrec` command: EDHREC commander recommendations (online, via online.py)
+  scripts/limited.py # `limited` command: 17Lands draft ratings, pick order, sealed builds (online)
   scripts/dataset.py # finds, unpacks, and downloads card data (dataset archives); daily update check
   scripts/decklist.py # decklist parse/export (Arena, MTGO, Moxfield, Archidekt, CSV, .dek) and
                     # Moxfield/Archidekt links; no DB access, import it from other features
@@ -39,10 +45,13 @@ tests/
   fixtures/MagicCompRules.sample.txt  # tiny hand-made Comprehensive Rules sample
   test_skill.py                       # builds from the fixture and exercises the CLI
   test_online.py                      # online commands against faked HTTP
+  test_recs.py                        # edhrec and limited commands against faked HTTP
   test_rules.py                       # rules parsing, encodings, rules/glossary commands
+  test_interactions.py                # interaction/cite commands (fixtures/MagicCompRules.interactions.sample.txt)
   test_fingerprint.py                 # data fingerprint and change detection
   test_dataset.py                     # dataset archives, bundled data, downloads with faked HTTP
   test_decklist.py                    # deck import/export, deck math, deck links with faked HTTP
+  test_collection.py                  # collection import/missing/commanders, budget swaps (faked HTTP)
 .github/workflows/
   ci.yml            # unit tests on every PR/push
   release.yml       # builds datasets, skill, bundles, plugin; releases (see Releasing)
@@ -59,10 +68,11 @@ tests/
 - **Offline first.** The point of bundling data is avoiding per-IP API rate
   limits (Scryfall etc.), so the offline commands never touch the network.
   Network calls live only in `scripts/online.py` (the opt-in `scryfall`,
-  `price`, and `combos` commands, plus deck links, which `decklist.fetch_url`
-  requests through `online.request_json`) and `scripts/dataset.py` (data downloads:
-  at most one small check a day, `MTG_AUTO_UPDATE=0` turns it off, failures
-  are silent and fall back to local data). They must cache responses, space out
+  `price`, `combos`, and `budget` commands, and `collection missing --prices`,
+  plus deck links (`decklist.fetch_url`), `edhrec.py` and `limited.py`, which
+  fetch through `online.request_json`) and `scripts/dataset.py` (data downloads:
+  at most one small check a day, `MTG_AUTO_UPDATE=0` turns it off, failures are
+  silent and fall back to local data). They must cache responses, space out
   requests, send a generic User-Agent (no user details), fail with a clear
   message when there is no network, and be tested with faked HTTP (never real
   requests in tests).
@@ -105,6 +115,13 @@ names against the database. New deck features (collections, budget swaps,
 recommendations) should build on it and on `decklist.Deck` (sections
 `commander`, `companion`, `main`, `side`, `maybe`) rather than parse text
 again. Keep `decklist.py` and `deckmath.py` free of database access.
+
+## User data
+
+The collection is the only thing the skill writes that belongs to the user.
+Never store it inside the skill folder (read-only on claude.ai, replaced on
+update) and never send it anywhere except the card names Scryfall needs for
+prices. Tests point `MTG_COLLECTION` at a temp file.
 
 ## Languages
 

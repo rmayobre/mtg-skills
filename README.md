@@ -21,16 +21,28 @@ What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
   names fixed against the database
 - Deck math: opening hand and draw odds, a recommended land count and colored-source check
   (Frank Karsten's method), mana curve and land-drop odds
+- Track your collection: import a ManaBox, Deckbox, Moxfield, Archidekt (or any CSV with a
+  name column) export or a plain list, search only cards you own, find commanders you can
+  build around, and list what a decklist still needs
 - Answer rules questions from the bundled Comprehensive Rules: look up a rule by number (`903.4`),
   search by keyword (`commander damage`), or read a glossary term
+- Walk through how specific cards interact (stack and priority, triggers, replacement effects,
+  layers and dependency, state-based actions), citing rule numbers: `interaction` lists the
+  rules each card's text touches, and `cite` reads a rule with the rules it refers to
 - Online, when the sandbox has network access:
   - Scryfall search with function tags (`otag:ramp`, `otag:sacrifice-outlet`) to find cards by role
   - Today's prices, card images, and buy links from Scryfall
+  - What the missing cards for a deck cost, and budget swaps: cheaper cards with the same
+    role (Scryfall function tags + prices) for one card or a deck's most expensive cards
   - Combos from [Commander Spellbook](https://commanderspellbook.com): combos using a card, and the combos a decklist has or is one card away from
   - Import a public deck from a Moxfield or Archidekt link
+  - Commander recommendations from [EDHREC](https://edhrec.com): the most played and highest-synergy cards
+    for a commander (or partner pair, theme, or budget), what a deck is missing, and EDHREC's average deck
+  - Draft and sealed help from [17Lands](https://www.17lands.com): card ratings and grades for a set,
+    archetype win rates, ranking the cards in a pack, and the best colors and a 40-card build for a pool
 
-The offline commands always work. The online ones call the free Scryfall and
-Commander Spellbook APIs, cache answers for a day, and space out requests. If
+The offline commands always work. The online ones call Scryfall, Commander
+Spellbook, EDHREC and 17Lands, cache answers for a day, and space out requests. If
 the sandbox has no network, they say so and Claude answers from the offline data.
 
 ### Install
@@ -62,8 +74,9 @@ Other languages get their own `mtg-dataset-<lang>.*` and `mtg-skill-bundle-<lang
    `objects.githubusercontent.com` and `release-assets.githubusercontent.com`
    allowed, the skill fetches newer card data by itself (once a day at most).
    Add `api.scryfall.com` and `backend.commanderspellbook.com` for prices,
-   Scryfall tags, and combos, and `api2.moxfield.com` / `archidekt.com` to
-   import decks from links.
+   Scryfall tags, and combos, `json.edhrec.com` for Commander recommendations,
+   `www.17lands.com` for draft ratings, and `api2.moxfield.com` / `archidekt.com`
+   to import decks from links.
 5. Check it works: start a new chat and ask something like
    *"What does Lightning Bolt do, and is it legal in Pauper?"*. Claude should run
    the skill's script instead of answering from memory.
@@ -194,6 +207,11 @@ This project stands on the work of others. Thank you to:
   [API](https://scryfall.com/docs/api) behind prices, images, and function tags.
 - **[Commander Spellbook](https://commanderspellbook.com)** and its contributors,
   for the combo database.
+- **[EDHREC](https://edhrec.com)**, for Commander deck statistics (inclusion and
+  synergy). This project is not affiliated with EDHREC.
+- **[17Lands](https://www.17lands.com)** and the players who share their game
+  data, for draft and sealed card ratings, published under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project is not affiliated with 17Lands.
 - **Wizards of the Coast**, for the [Comprehensive Rules](https://magic.wizards.com/en/rules).
 
 Magic: The Gathering, its card names, text, mana symbols, and rules are
