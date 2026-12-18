@@ -137,18 +137,6 @@ bundled.
    mention combos the deck has or is one card away from. Note any infinite
    combo the user may not want at their table.
 
-## Cite websites you used
-
-Whenever an answer uses information from a website (Scryfall, Commander
-Spellbook, EDHREC, 17Lands), link that site's homepage and the exact page the
-information came from. Every online command ends with a line like
-`Source: EDHREC (https://edhrec.com) — https://edhrec.com/commanders/...`
-(`source` in `--json`); copy both links into your answer, e.g.
-"Source: [EDHREC](https://edhrec.com) ([Atraxa page](https://edhrec.com/commanders/...))".
-Per-card and per-combo links in the output are better still when you discuss
-one card or combo. Offline answers need no website link; credit MTGJSON or the
-Comprehensive Rules when asked where the data comes from.
-
 ## Online lookups (optional, need network)
 
 Three commands call free public APIs for what the offline data lacks. Use the
@@ -204,6 +192,9 @@ python3 scripts/mtg.py edhrec "Atraxa, Grand Unifier" --average > avg.txt   # ED
   add". `--category creatures|lands|manaartifacts|...` or `--all` for more lists.
   The output lists the commander's themes; pass one with `--theme SLUG`.
 - Cards flagged `not legal in Commander` must not be recommended.
+- The output ends with a `Source:` line (EDHREC homepage plus the exact
+  commander page). Link both in your answer, e.g. "Source:
+  [EDHREC](https://edhrec.com) ([Atraxa page](https://edhrec.com/commanders/...))".
 - Read the Oracle text of anything you recommend with `card`, and run
   `deck FILE --format commander` on any list you hand over (`--average` too).
 
@@ -225,8 +216,10 @@ python3 scripts/mtg.py limited pool FDN pool.txt               # sealed: best co
 - `pool`: reads a list like `deck` does. It ranks the color pairs and prints
   23 spells plus 17 basics; review it (creature count, curve, removal,
   splash candidates) before presenting, and check it with `deck`.
-- Every answer ends with the 17Lands credit line (CC BY 4.0): keep it when
-  you quote the numbers, e.g. "Data: 17Lands, CC BY 4.0".
+- Every answer ends with a `Source:` line (17Lands homepage plus the exact
+  ratings page for the same filters) and the 17Lands credit (CC BY 4.0). Link
+  both pages and keep the credit when you quote the numbers, e.g. "Data:
+  [17Lands](https://www.17lands.com), CC BY 4.0 ([FDN ratings](https://www.17lands.com/card_ratings?...))".
 - Grades are this skill's, from GIH WR relative to the set (A+ is about 2
   standard deviations above average); cards with few games get `?`. Early in
   a set the data is thin, so say so. See `references/limited.md` for the

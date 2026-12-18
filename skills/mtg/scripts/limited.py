@@ -42,6 +42,10 @@ CREDIT = ("Data: 17Lands (https://www.17lands.com), CC BY 4.0. "
           "Grades, rankings and builds are computed by this skill from it.")
 
 
+def source_line(site: str, page: str | None = None) -> str:
+    """'Source: <homepage>' plus the exact page, the same format as online.py's other commands."""
+    return f"Source: {site}" + (f" ({page})" if page and page != site else "")
+
 def page_url(path: str, **params) -> str:
     """The 17Lands web page (not the JSON) that shows the same numbers."""
     return f"{SEVENTEEN_LANDS}{path}?{urllib.parse.urlencode({k: v for k, v in params.items() if v})}"
@@ -366,7 +370,7 @@ def cmd_limited(conn, args, ctx) -> None:
     emit = ctx.emit
 
     def credited_emit(args_, data, text):
-        source = online.source_line("17Lands", SEVENTEEN_LANDS, data.get("url"))
+        source = source_line(SEVENTEEN_LANDS, data.get("url"))
         emit(args_, dict(data, source=source, credit=CREDIT), text + "\n" + source + "\n" + CREDIT)
 
     ctx = type(ctx)(**dict(vars(ctx), emit=credited_emit))

@@ -165,7 +165,7 @@ class EdhrecTests(RecsTestBase):
         # Black Lotus is banned in Commander in the offline data, so it is flagged.
         self.assertIn("Black Lotus  (18% of 5000 decks, +20% synergy)  [not legal in Commander", out)
         self.assertIn("Proliferate [proliferate] 1200", out)
-        self.assertIn("Source: EDHREC (https://edhrec.com) — https://edhrec.com/commanders/atraxa-grand-unifier", out)
+        self.assertIn("Source: https://edhrec.com (https://edhrec.com/commanders/atraxa-grand-unifier)", out)
         self.assertEqual(urllib.parse.urlsplit(fake.requests[0].full_url).netloc, "json.edhrec.com")
 
     def test_sort_by_synergy_merges_lists_and_skips_deck_cards(self):
@@ -232,8 +232,8 @@ class LimitedTests(RecsTestBase):
         self.assertTrue(lines[1].startswith("A+  Atraxa, Grand Unifier  [WUBG M]  GIH 66%"), lines[1])
         self.assertEqual(len(lines), 6)
         # Homepage + the exact 17Lands page, then the CC BY 4.0 attribution.
-        self.assertTrue(lines[-2].startswith("Source: 17Lands (https://www.17lands.com) — "
-                                             "https://www.17lands.com/card_ratings?expansion=ONE&format=PremierDraft"),
+        self.assertTrue(lines[-2].startswith("Source: https://www.17lands.com "
+                                             "(https://www.17lands.com/card_ratings?expansion=ONE&format=PremierDraft"),
                         lines[-2])
         self.assertEqual(lines[-1], limited.CREDIT)
         self.assertIn("CC BY 4.0", lines[-1])

@@ -30,6 +30,11 @@ import online  # noqa: E402  (shared HTTP: cache, spacing, error messages)
 EDHREC_JSON = "https://json.edhrec.com/pages"
 EDHREC_SITE = "https://edhrec.com"
 
+
+def source_line(site: str, page: str | None = None) -> str:
+    """'Source: <homepage>' plus the exact page, the same format as online.py's other commands."""
+    return f"Source: {site}" + (f" ({page})" if page and page != site else "")
+
 NETWORK_HELP = (
     "This sandbox could not reach json.edhrec.com. Commander recommendations need "
     "network access: in Claude, turn on network access for code execution (Settings > "
@@ -266,7 +271,7 @@ def cmd_edhrec(conn, args, ctx) -> None:
         lines.append("")
         lines.append("Deck")
         lines += [f"{q} {n}" for q, n in deck["cards"] if n not in names]
-        source = online.source_line("EDHREC", EDHREC_SITE, deck["url"])
+        source = source_line(EDHREC_SITE, deck["url"])
         lines.append("// " + source)
         ctx.emit(args, dict(deck, source=source), "\n".join(lines))
         return
@@ -303,7 +308,7 @@ def cmd_edhrec(conn, args, ctx) -> None:
         for c in cl["cards"]:
             c["commander_legal"] = c["name"] not in flagged if conn is not None else None
 
-    source = online.source_line("EDHREC", EDHREC_SITE, page["url"])
+    source = source_line(EDHREC_SITE, page["url"])
     result = dict(page, lists=lists, source=source)
     head = f"EDHREC: {page['commander']}"
     if page["theme"]:
