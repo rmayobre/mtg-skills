@@ -223,6 +223,7 @@ class CollectionCliTests(unittest.TestCase):
         self.assertEqual([m["name"] for m in result["missing"]], ["Black Lotus", "Relentless Rats"])
         self.assertEqual(result["missing"][1]["usd"], 6.0)
         self.assertEqual(result["usd_total"], 25006.0)
+        self.assertEqual(result["source"], "https://scryfall.com")
         body = json.loads(fake.requests[0].data.decode("utf-8"))
         self.assertEqual(sorted(i["name"] for i in body["identifiers"]), ["Black Lotus", "Relentless Rats"])
 
@@ -260,6 +261,17 @@ class CollectionCliTests(unittest.TestCase):
         self.assertEqual(result["swaps"][1]["owned"], 1)  # marked from the collection
         sent = urllib.parse.parse_qs(urllib.parse.urlsplit(fake.requests[-1].full_url).query)
         self.assertEqual(sent["q"], [result["query"]])
+        self.assertEqual(result["url"], "https://scryfall.com/search?" + urllib.parse.urlencode({"q": result["query"]}))
+
+    def test_budget_text_links_scryfall(self):
+        signet = dict(card("Arcane Signet", "0.40"), scryfall_uri="https://scryfall.com/card/cmr/297/arcane-signet")
+        self.fake({"/cards/named": SOL_RING,
+                   "/cards/search": {"total_cards": 1, "has_more": False, "data": [signet]}})
+        code, out, err = self.run_cli("budget", "Sol Ring")
+        self.assertEqual(code, 0, err)
+        self.assertIn("https://scryfall.com/card/cmr/297/arcane-signet", out)
+        self.assertIn("Search: https://scryfall.com/search?q=otag%3Amana-rock", out)
+        self.assertTrue(out.strip().endswith("Source: https://scryfall.com"))
 
     def test_budget_tag_and_max_price_skip_price_lookup(self):
         fake = self.fake({"/cards/search": http_error("https://api.scryfall.com/cards/search", 404)})

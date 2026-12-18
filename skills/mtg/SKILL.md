@@ -197,6 +197,9 @@ python3 scripts/mtg.py combos --query 'result:"Infinite mana" coloridentity<=g'
   guess is wrong or missing, `--max-price` for a hard budget, `--same-type` to
   keep the card type. Swaps the user owns are marked. Read each swap's text
   before recommending it: same tag doesn't always mean an equal replacement.
+- Online commands end with a `Source:` line (site homepage plus the exact
+  search or card page) and list each card's Scryfall page. When you use their
+  results, link the homepage and the specific page in your answer.
 - Keep it to a few calls per question. Responses are cached for a day and calls
   are spaced out, but each new query is a real request. Prefer one broad query
   with `--limit` over many narrow ones.

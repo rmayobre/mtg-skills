@@ -33,6 +33,17 @@ from pathlib import Path
 SCRYFALL_API = "https://api.scryfall.com"
 SPELLBOOK_API = "https://backend.commanderspellbook.com"
 SPELLBOOK_SITE = "https://commanderspellbook.com"
+SCRYFALL_SITE = "https://scryfall.com"
+
+
+def scryfall_search_url(query: str) -> str:
+    """The scryfall.com page that shows the same search, for citing in answers."""
+    return f"{SCRYFALL_SITE}/search?{urllib.parse.urlencode({'q': query})}"
+
+
+def source_line(site: str, page: str | None = None) -> str:
+    """'Source: <homepage>' plus the exact page when there is one."""
+    return f"Source: {site}" + (f" ({page})" if page else "")
 
 # Scryfall asks every client to send a User-Agent and an Accept header.
 # A generic client name is used on purpose: no user details leave the sandbox.
@@ -226,7 +237,7 @@ def scryfall_search(query: str, order: str = "edhrec", limit: int = 25, unique: 
         total = page.get("total_cards", total)
         cards += [_slim_card(c) for c in page.get("data", [])]
         url = page.get("next_page") if page.get("has_more") else None
-    return {"query": query, "total": total, "cards": cards[:limit]}
+    return {"query": query, "total": total, "cards": cards[:limit], "url": scryfall_search_url(query)}
 
 
 def scryfall_card(name: str, set_code: str | None = None) -> dict:

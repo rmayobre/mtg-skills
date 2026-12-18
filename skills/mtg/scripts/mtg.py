@@ -44,6 +44,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import urllib.parse
 from collections import Counter
 from pathlib import Path
 
@@ -811,12 +812,14 @@ def cmd_scryfall(conn, args):
     cards = result["cards"]
     if not cards:
         print("Scryfall: no cards matched.")
+        print(online.source_line(online.SCRYFALL_SITE, result["url"]))
         return
     print(f"Scryfall: {result['total']} card(s) match; showing {len(cards)}.")
     for c in cards:
         print(f"{c['name']}  {c['mana_cost'] or ''}  — {c['type_line']}  [{_price_text(c['prices'])}]")
         if args.show_text and c["oracle_text"]:
             print("    " + c["oracle_text"].replace("\n", "\n    "))
+    print(online.source_line(online.SCRYFALL_SITE, result["url"]))
 
 
 def cmd_price(conn, args):
@@ -827,9 +830,9 @@ def cmd_price(conn, args):
     ]
     if c["image"]:
         lines.append(f"Image: {c['image']}")
-    lines.append(f"Scryfall: {c['scryfall_uri']}")
     for shop, url in c["purchase_uris"].items():
         lines.append(f"Buy ({shop}): {url}")
+    lines.append(online.source_line(online.SCRYFALL_SITE, c["scryfall_uri"]))
     emit(args, c, "\n".join(lines))
 
 
@@ -879,6 +882,7 @@ def cmd_combos(conn, args):
             lines += _format_combo(v)
         if result["almost_with_more_colors"]:
             lines.append(f"({result['almost_with_more_colors']} more need colors outside the deck's identity)")
+        lines.append(online.source_line(online.SPELLBOOK_SITE))
         print("\n".join(lines))
         return
 
@@ -896,6 +900,8 @@ def cmd_combos(conn, args):
     lines = [f"Commander Spellbook: {result['total']} combo(s) for {result['query']}; showing {len(result['combos'])}."]
     for v in result["combos"]:
         lines += _format_combo(v)
+    search = f"{online.SPELLBOOK_SITE}/search/?{urllib.parse.urlencode({'q': result['query']})}"
+    lines.append(online.source_line(online.SPELLBOOK_SITE, search))
     print("\n".join(lines))
 
 
@@ -1068,20 +1074,25 @@ def cmd_collection(conn, args):
                     card = priced["cards"].get(m["name"])
                     each = online.usd(card) if card else None
                     m["usd_each"] = each
+                    m["scryfall_uri"] = card.get("scryfall_uri") if card else None
                     m["usd"] = None if each is None else round(each * m["short"], 2)
                     total += m["usd"] or 0
                 result["missing"].sort(key=lambda m: -(m.get("usd") or 0))
                 result["usd_total"] = round(total, 2)
+                result["source"] = online.SCRYFALL_SITE
             except online.OnlineError as e:
                 price_error = e
         lines = [f"You own {result['owned_cards']} of the deck's {result['deck_cards']} cards "
                  f"(basic lands not counted as missing). Missing {sum(v['short'] for v in short.values())}:"]
         for m in result["missing"]:
             price = f"  {_money(m.get('usd'))}" if "usd" in m else ""
+            if m.get("scryfall_uri"):
+                price += f"  {m['scryfall_uri']}"
             have = f" (have {m['own']})" if m["own"] else ""
             lines.append(f"{m['short']} {m['name']}{have}{price}")
         if "usd_total" in result:
             lines.append(f"Estimated cost: {_money(result['usd_total'])} (Scryfall daily prices, typical printing)")
+            lines.append(online.source_line(online.SCRYFALL_SITE))
         if unknown:
             lines.append("Not found in the card data: " + "; ".join(unknown))
         emit(args, result, "\n".join(lines))
@@ -1149,7 +1160,7 @@ def find_swaps(conn, name: str, args, *, identity=None, price=None, owned=None) 
     if price is None and args.max_price is None:
         price = online.usd(online.scryfall_card(info["name"]))
     roles = [args.tag] if args.tag else budget.roles(info["text"], info["type_line"])
-    result = {"card": info["name"], "usd": price, "roles": roles, "query": None, "swaps": []}
+    result = {"card": info["name"], "usd": price, "roles": roles, "query": None, "url": None, "swaps": []}
     if not roles:
         result["note"] = ("Could not tell this card's role from its text. Pass --tag with a Scryfall "
                           "function tag (e.g. removal, ramp, card-draw).")
@@ -1164,11 +1175,11 @@ def find_swaps(conn, name: str, args, *, identity=None, price=None, owned=None) 
         fmt=args.format, max_usd=ceiling, max_mv=max_mv,
         card_type=budget.main_type(info["type_line"]) if args.same_type else None)
     found = online.scryfall_search(query, "edhrec", args.limit)
-    result["query"] = query
+    result["query"], result["url"] = query, found["url"]
     for c in found["cards"]:
         result["swaps"].append({"name": c["name"], "usd": online.usd(c), "mana_cost": c["mana_cost"],
                                 "type_line": c["type_line"], "owned": (owned or {}).get(c["name"], 0),
-                                "oracle_text": c["oracle_text"]})
+                                "oracle_text": c["oracle_text"], "scryfall_uri": c["scryfall_uri"]})
     if not result["swaps"]:
         result["note"] = f"Scryfall found nothing for: {query}. Try --tag with another role, --any-mv, or a higher --max-price."
     return result
@@ -1181,11 +1192,14 @@ def _swap_lines(r: dict, show_text: bool) -> list:
     lines = [head]
     for s in r["swaps"]:
         owned = f"  [you own {s['owned']}]" if s["owned"] else ""
-        lines.append(f"  -> {s['name']}  {s['mana_cost'] or ''}  {_money(s['usd'])}{owned}")
+        link = f"  {s['scryfall_uri']}" if s.get("scryfall_uri") else ""
+        lines.append(f"  -> {s['name']}  {s['mana_cost'] or ''}  {_money(s['usd'])}{owned}{link}")
         if show_text and s["oracle_text"]:
             lines.append("       " + s["oracle_text"].replace("\n", "\n       "))
     if r.get("note"):
         lines.append(f"  ({r['note']})")
+    if r.get("url"):
+        lines.append(f"  Search: {r['url']}")
     return lines
 
 
@@ -1199,7 +1213,8 @@ def cmd_budget(conn, args):
         if not args.name:
             raise UsageError("Give a card name, or --deck FILE")
         r = find_swaps(conn, " ".join(args.name), args, identity=identity, owned=owned)
-        emit(args, r, "\n".join(_swap_lines(r, args.show_text)))
+        r["source"] = online.SCRYFALL_SITE
+        emit(args, r, "\n".join(_swap_lines(r, args.show_text) + [online.source_line(online.SCRYFALL_SITE)]))
         return
 
     if conn is None:
@@ -1221,11 +1236,13 @@ def cmd_budget(conn, args):
     expensive = expensive[:args.top]
     total = round(sum((prices[n] or 0) * wanted[n] for n in candidates), 2)
     results = [find_swaps(conn, n, args, identity=identity, price=prices[n], owned=owned) for n in expensive]
-    out = {"identity": identity or "C", "deck_usd": total, "cards": results, "unknown": unknown}
+    out = {"identity": identity or "C", "deck_usd": total, "cards": results, "unknown": unknown,
+           "source": online.SCRYFALL_SITE}
     lines = [f"Deck price about {_money(total)} (Scryfall daily prices, typical printing; basics and commander excluded).",
              f"Cheaper options for the {len(results)} most expensive card(s), identity {identity or 'C'}:"]
     for r in results:
         lines += _swap_lines(r, args.show_text)
+    lines.append(online.source_line(online.SCRYFALL_SITE))
     emit(args, out, "\n".join(lines))
 
 
