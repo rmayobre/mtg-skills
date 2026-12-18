@@ -229,7 +229,10 @@ class LimitedTests(RecsTestBase):
         self.assertEqual(code, 0, err)
         lines = out.splitlines()
         self.assertTrue(lines[2].startswith("A+  Atraxa, Grand Unifier  [WUBG M]  GIH 66%"), lines[2])
-        self.assertEqual(len(lines), 5)
+        self.assertEqual(len(lines), 6)
+        # CC BY 4.0 attribution on every answer, text and JSON.
+        self.assertEqual(lines[-1], limited.CREDIT)
+        self.assertIn("CC BY 4.0", lines[-1])
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(fake.requests[0].full_url).query)
         self.assertEqual(q["expansion"], ["ONE"])
         self.assertEqual(q["format"], ["PremierDraft"])
@@ -240,7 +243,9 @@ class LimitedTests(RecsTestBase):
         self.fake({"/card_ratings/data": ONE_RATINGS})
         code, out, err = self.run_cli("limited", "ratings", "ONE", "--card-color", "C", "--json")
         self.assertEqual(code, 0, err)
-        cards = json.loads(out)["cards"]
+        result = json.loads(out)
+        self.assertEqual(result["source"], limited.CREDIT)
+        cards = result["cards"]
         self.assertEqual([c["name"] for c in cards], ["Sol Ring", "Black Lotus", "Forest"])
         self.assertIsNone(cards[-1]["grade"])  # 10 games is too few to grade
 

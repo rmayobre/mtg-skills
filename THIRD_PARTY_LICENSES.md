@@ -55,6 +55,28 @@ SOFTWARE.
   is redistributed in the releases; answers are fetched at run time and cached
   locally for a day.
 
+## 17Lands
+
+- Service: https://www.17lands.com ([public datasets](https://www.17lands.com/public_datasets))
+- Used for: the optional online `limited` command (card ratings, color ratings).
+  Answers are fetched at run time from 17Lands' rating endpoints and cached
+  locally for a day; no 17Lands data is redistributed in the releases.
+- License: 17Lands' public data is under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribution:
+  "Card and color ratings by 17Lands (https://www.17lands.com), CC BY 4.0."
+  The skill's letter grades, pick rankings and sealed builds are derived from
+  that data (changes are described in `NOTICE.md`). Not affiliated with or
+  endorsed by 17Lands.
+
+## EDHREC
+
+- Service: https://edhrec.com
+- Used for: the optional online `edhrec` command. EDHREC's public JSON pages are
+  fetched at run time (one page per question), cached locally for a day, and
+  linked back to; no EDHREC data is redistributed in the releases. EDHREC
+  publishes no data license or API terms; its Terms of Service apply.
+  Not affiliated with EDHREC.
+
 ## Commander Spellbook
 
 - Service: https://commanderspellbook.com

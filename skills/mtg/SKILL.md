@@ -213,6 +213,8 @@ python3 scripts/mtg.py limited pool FDN pool.txt               # sealed: best co
 - `pool`: reads a list like `deck` does. It ranks the color pairs and prints
   23 spells plus 17 basics; review it (creature count, curve, removal,
   splash candidates) before presenting, and check it with `deck`.
+- Every answer ends with the 17Lands credit line (CC BY 4.0): keep it when
+  you quote the numbers, e.g. "Data: 17Lands, CC BY 4.0".
 - Grades are this skill's, from GIH WR relative to the set (A+ is about 2
   standard deviations above average); cards with few games get `?`. Early in
   a set the data is thin, so say so. See `references/limited.md` for the

@@ -57,10 +57,19 @@ EDHREC; please support them at edhrec.com.
 
 The optional `limited` command uses card and color ratings from
 [17Lands](https://www.17lands.com), built from game data that MTG Arena players
-share through the 17Lands tracker. Win rates, ALSA and ATA are 17Lands'
-numbers; the letter grades are computed by this skill from them. Requests are
-cached for a day and spaced out. This project is not affiliated with 17Lands;
-please support them at 17lands.com.
+share through the 17Lands tracker. 17Lands publishes its public data under the
+[Creative Commons Attribution 4.0 International license (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
+([public datasets](https://www.17lands.com/public_datasets)).
+
+- Attribution: card and color ratings by 17Lands (https://www.17lands.com), CC BY 4.0.
+- Changes: the skill selects and rounds 17Lands' win rates, ALSA and ATA, and
+  computes its own letter grades, pick rankings and sealed builds from them.
+  Those derived results are the skill's, not 17Lands'.
+- No warranty: 17Lands provides the data as is (see the license).
+
+Every `limited` answer prints this credit. Requests are cached for a day and
+spaced out. This project is not affiliated with or endorsed by 17Lands; please
+support them at 17lands.com.
 
 ## Wizards of the Coast (Comprehensive Rules)
 

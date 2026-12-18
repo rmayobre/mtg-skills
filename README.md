@@ -196,7 +196,8 @@ This project stands on the work of others. Thank you to:
 - **[EDHREC](https://edhrec.com)**, for Commander deck statistics (inclusion and
   synergy). This project is not affiliated with EDHREC.
 - **[17Lands](https://www.17lands.com)** and the players who share their game
-  data, for draft and sealed card ratings. This project is not affiliated with 17Lands.
+  data, for draft and sealed card ratings, published under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project is not affiliated with 17Lands.
 - **Wizards of the Coast**, for the [Comprehensive Rules](https://magic.wizards.com/en/rules).
 
 Magic: The Gathering, its card names, text, mana symbols, and rules are

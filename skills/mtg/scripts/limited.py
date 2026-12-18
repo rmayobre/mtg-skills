@@ -37,6 +37,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import online  # noqa: E402  (shared HTTP: cache, spacing, error messages)
 
 SEVENTEEN_LANDS = "https://www.17lands.com"
+# 17Lands' public data is CC BY 4.0; every answer carries this credit (see NOTICE.md).
+CREDIT = ("Data: 17Lands (https://www.17lands.com), CC BY 4.0. "
+          "Grades, rankings and builds are computed by this skill from it.")
 
 NETWORK_HELP = (
     "This sandbox could not reach www.17lands.com. Draft ratings need network access: "
@@ -351,6 +354,17 @@ def _pool_colors(ctx, conn, path: str, index: RatingIndex) -> str:
 
 
 def cmd_limited(conn, args, ctx) -> None:
+    """Run one action and print its answer with the 17Lands credit (CC BY 4.0 attribution)."""
+    emit = ctx.emit
+
+    def credited_emit(args_, data, text):
+        emit(args_, dict(data, source=CREDIT), text + "\n" + CREDIT)
+
+    ctx = type(ctx)(**dict(vars(ctx), emit=credited_emit))
+    _run_limited(conn, args, ctx)
+
+
+def _run_limited(conn, args, ctx) -> None:
     set_code = args.set.upper()
     start = args.start or _release_date(conn, set_code)
 
