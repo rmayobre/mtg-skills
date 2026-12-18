@@ -17,6 +17,10 @@ What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
 - Search by text, type, colors, color identity, mana value, P/T, keyword, format, rarity, set
 - List printings, rulings, sets
 - Check a decklist against a format (bans, copy limits, deck size, commander color identity) and show its curve
+- Import and export decklists: Arena, MTGO (.txt and .dek), Moxfield, Archidekt and CSV, with card
+  names fixed against the database
+- Deck math: opening hand and draw odds, a recommended land count and colored-source check
+  (Frank Karsten's method), mana curve and land-drop odds
 - Track your collection: import a ManaBox, Deckbox, Moxfield, Archidekt (or any CSV with a
   name column) export or a plain list, search only cards you own, find commanders you can
   build around, and list what a decklist still needs
@@ -31,6 +35,7 @@ What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
   - What the missing cards for a deck cost, and budget swaps: cheaper cards with the same
     role (Scryfall function tags + prices) for one card or a deck's most expensive cards
   - Combos from [Commander Spellbook](https://commanderspellbook.com): combos using a card, and the combos a decklist has or is one card away from
+  - Import a public deck from a Moxfield or Archidekt link
   - Commander recommendations from [EDHREC](https://edhrec.com): the most played and highest-synergy cards
     for a commander (or partner pair, theme, or budget), what a deck is missing, and EDHREC's average deck
   - Draft and sealed help from [17Lands](https://www.17lands.com): card ratings and grades for a set,
@@ -70,7 +75,8 @@ Other languages get their own `mtg-dataset-<lang>.*` and `mtg-skill-bundle-<lang
    allowed, the skill fetches newer card data by itself (once a day at most).
    Add `api.scryfall.com` and `backend.commanderspellbook.com` for prices,
    Scryfall tags, and combos, `json.edhrec.com` for Commander recommendations,
-   and `www.17lands.com` for draft ratings.
+   `www.17lands.com` for draft ratings, and `api2.moxfield.com` / `archidekt.com`
+   to import decks from links.
 5. Check it works: start a new chat and ask something like
    *"What does Lightning Bolt do, and is it legal in Pauper?"*. Claude should run
    the skill's script instead of answering from memory.

@@ -20,6 +20,9 @@ skills/mtg/
   scripts/edhrec.py # `edhrec` command: EDHREC commander recommendations (online, via online.py)
   scripts/limited.py # `limited` command: 17Lands draft ratings, pick order, sealed builds (online)
   scripts/dataset.py # finds, unpacks, and downloads card data (dataset archives); daily update check
+  scripts/decklist.py # decklist parse/export (Arena, MTGO, Moxfield, Archidekt, CSV, .dek) and
+                    # Moxfield/Archidekt links; no DB access, import it from other features
+  scripts/deckmath.py # hypergeometric odds, Karsten land/color-source math, mana report (pure)
   NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it,
                     # and keep its MIT text in sync with THIRD_PARTY_LICENSES.md; a test checks)
   references/       # extra docs the model reads on demand
@@ -47,6 +50,7 @@ tests/
   test_interactions.py                # interaction/cite commands (fixtures/MagicCompRules.interactions.sample.txt)
   test_fingerprint.py                 # data fingerprint and change detection
   test_dataset.py                     # dataset archives, bundled data, downloads with faked HTTP
+  test_decklist.py                    # deck import/export, deck math, deck links with faked HTTP
   test_collection.py                  # collection import/missing/commanders, budget swaps (faked HTTP)
 .github/workflows/
   ci.yml            # unit tests on every PR/push
@@ -65,10 +69,10 @@ tests/
   limits (Scryfall etc.), so the offline commands never touch the network.
   Network calls live only in `scripts/online.py` (the opt-in `scryfall`,
   `price`, `combos`, and `budget` commands, and `collection missing --prices`,
-  plus `edhrec.py` and `limited.py`, which fetch through `online.request_json`)
-  and `scripts/dataset.py` (data downloads: at most one small check a day,
-  `MTG_AUTO_UPDATE=0` turns it off, failures are silent and fall back to local
-  data). They must cache responses, space out
+  plus deck links (`decklist.fetch_url`), `edhrec.py` and `limited.py`, which
+  fetch through `online.request_json`) and `scripts/dataset.py` (data downloads:
+  at most one small check a day, `MTG_AUTO_UPDATE=0` turns it off, failures are
+  silent and fall back to local data). They must cache responses, space out
   requests, send a generic User-Agent (no user details), fail with a clear
   message when there is no network, and be tested with faked HTTP (never real
   requests in tests).
@@ -102,6 +106,15 @@ To add another skill that shares the card data, put it in the plugin zip under
 `python3 "${CLAUDE_PLUGIN_ROOT}/skills/mtg/scripts/mtg.py"`; Claude Code fills in
 `${CLAUDE_PLUGIN_ROOT}` in SKILL.md bodies. Skills uploaded to claude.ai can't
 share files, so keep `skills/mtg/` self-contained.
+
+## Decklists
+
+Read decks with `mtg.load_deck(conn, source, fmt, commanders)`: it parses any
+supported format (or a Moxfield/Archidekt URL) with `decklist.py` and resolves
+names against the database. New deck features (collections, budget swaps,
+recommendations) should build on it and on `decklist.Deck` (sections
+`commander`, `companion`, `main`, `side`, `maybe`) rather than parse text
+again. Keep `decklist.py` and `deckmath.py` free of database access.
 
 ## User data
 
