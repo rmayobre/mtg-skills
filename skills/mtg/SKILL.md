@@ -1,18 +1,47 @@
 ---
 name: mtg
-description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the bundled Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), and help build or check decks, using offline data, plus optional online lookups for card prices and images, Scryfall function tags (otag:ramp), and Commander Spellbook combos. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, or deckbuilding.
+description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), and help build or check decks, using offline data, plus optional online lookups for card prices and images, Scryfall function tags (otag:ramp), and Commander Spellbook combos. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, or deckbuilding.
 ---
 
 # Magic: The Gathering card data
 
-This skill ships an offline SQLite database built from [MTGJSON](https://mtgjson.com)
-at `data/mtg.sqlite.xz`, plus a query CLI at `scripts/mtg.py`. The first command
-unpacks the database to a temp folder (a few seconds, prints a note); later
-commands reuse it. It needs no network
-access and has no rate limits, so prefer it over web searches or card APIs for
-card facts. Use only the Python standard library to run it.
+This skill queries a local SQLite database built from [MTGJSON](https://mtgjson.com)
+plus the Comprehensive Rules, through a CLI at `scripts/mtg.py`. Local queries
+have no rate limits, so prefer them over web searches or card APIs for card
+facts. Use only the Python standard library to run it.
 
 All paths below are relative to this skill's folder.
+
+## Card data
+
+The data is a separate download that refreshes weekly; the CLI manages it:
+
+- If the skill bundles data (`data/mtg-dataset-<lang>.tar.xz`), the first
+  command unpacks it (a few seconds, prints a note). This works offline.
+- At most once a day a command checks for newer data and downloads it
+  (about 10 MB) when the network allows. It prints `Updated card data to ...`
+  when it does; mention that to the user. Failed checks are silent and the
+  local data is used.
+- Without any local data, the first command tries to download it.
+
+When asked where the data comes from, credit MTGJSON (card data) and Wizards
+of the Coast (rules); `NOTICE.md` has the full credits.
+
+`python3 scripts/mtg.py data` shows which data is in use and its age;
+`data update` checks right now (use it when the user asks for the newest data
+or the data looks out of date). Don't download the data any other way.
+
+If a command fails with `No card data found`, there is no local data and no
+network. Do not retry. Tell the user that card lookups need either network
+access for code execution (allowing `github.com`,
+`objects.githubusercontent.com` and `release-assets.githubusercontent.com`) or
+the skill zip that includes data, `mtg-skill-bundle-en.zip` from
+https://github.com/rmayobre/mtg-skills/releases. Then answer from general
+knowledge, clearly saying it is unverified and may be out of date.
+
+If a note says the latest data `needs a newer version of this skill`, keep
+using the installed data and tell the user to update the skill from the same
+releases page.
 
 ## Always check, never recall
 
@@ -20,7 +49,8 @@ Card text, legality, and banlists change. Before stating a card's text, mana
 cost, type, or legality, look it up with the CLI rather than answering from
 memory. Run `python3 scripts/mtg.py info` to see the data's MTGJSON date; if the
 user asks about something newer than that (a just-released set, a ban announced
-after the build date), say the bundled data may be out of date.
+after the build date), run `data update` once, and if that fails or finds
+nothing newer, say the data may be out of date.
 
 ## Commands
 
@@ -66,8 +96,8 @@ are allowed), deck size, sideboard size, and commander color identity.
 
 ## Rules questions
 
-The release also bundles the official Comprehensive Rules as `data/rules.txt`.
-Answer rules questions from it, not from memory, and cite rule numbers.
+The card data includes the official Comprehensive Rules. Answer rules
+questions from them, not from memory, and cite rule numbers.
 
 ```bash
 python3 scripts/mtg.py rules 903.4          # a rule and its subrules (903.4a, 903.4b, ...)
@@ -133,7 +163,7 @@ python3 scripts/mtg.py combos --query 'result:"Infinite mana" coloridentity<=g'
   are spaced out, but each new query is a real request. Prefer one broad query
   with `--limit` over many narrow ones.
 - Still read the Oracle text of anything you recommend with the offline `card`
-  command; it is authoritative for legality in the bundled data's date.
+  command; it is authoritative for legality as of the card data's date.
 - Prices are Scryfall's daily market prices in USD/EUR/MTGO tix. Say they are
   approximate and from today.
 - If a command exits with "online lookup failed", the sandbox has no network.
@@ -149,7 +179,8 @@ python3 scripts/mtg.py combos --query 'result:"Infinite mana" coloridentity<=g'
   `https://scryfall.com/card/<scryfall_id>` from `printings --json`.
 - Synergy tags and combos (use `scryfall` and `combos` online).
 - Tokens are not included yet.
-- Printings and translations only for the languages the database was built with
-  (`info` shows them; the default release is English only).
+- Printings and translations only for the languages the data was built with
+  (`info` shows them; the default is English only). Other languages are separate
+  downloads: `data update --language de` (holds English plus German).
 
 For the table layout and SQL examples, read `references/schema.md`.

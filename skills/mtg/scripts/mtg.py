@@ -13,6 +13,7 @@ Commands:
   deck FILE            Check a decklist: counts, legality, color identity, curve
   sql QUERY            Run a read-only SQL query (see references/schema.md)
   info                 Database build info (MTGJSON version, languages)
+  data [status|update] Which card data is in use; download the newest now
   rules [NUMBER|WORDS] Comprehensive Rules: a rule by number (903.4) or a keyword search
   glossary TERM        Comprehensive Rules glossary entry
 
@@ -27,6 +28,7 @@ Add --json to any command for machine-readable output.
 from __future__ import annotations
 
 import argparse
+import datetime
 import difflib
 import json
 import lzma
@@ -40,15 +42,19 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dataset  # noqa: E402  (sibling module: finds, unpacks, and updates card data)
 import online  # noqa: E402  (sibling module, stdlib only)
 import rules as cr  # noqa: E402  (sibling module: Comprehensive Rules parser)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+# Local development builds (build/build_db.py, build/fetch_rules.py) write these.
+# They win over datasets so a developer always queries what they just built.
 DEFAULT_DB = DATA_DIR / "mtg.sqlite"
-# Releases ship the database xz-compressed to stay under the skill size limit.
-DEFAULT_DB_XZ = DATA_DIR / "mtg.sqlite.xz"
-# Comprehensive Rules TXT from Wizards, added by the release build (build/fetch_rules.py).
 DEFAULT_RULES = DATA_DIR / "rules.txt"
+# Older releases (v1.x) shipped only an xz-compressed database here.
+DEFAULT_DB_XZ = DATA_DIR / "mtg.sqlite.xz"
+# Release data now comes as a dataset archive (database + rules), either bundled
+# in data/ or downloaded from GitHub releases. See dataset.py.
 
 COLOR_ORDER = "WUBRG"
 COLOR_WORDS = {
@@ -112,12 +118,74 @@ def find_db(path: str | None) -> Path:
         raise UsageError(f"Database not found at {db_path}")
     if DEFAULT_DB.exists():
         return DEFAULT_DB
+    ds = active_dataset()
+    if ds is not None:
+        return ds.db
     if DEFAULT_DB_XZ.exists():
         return unpack_xz(DEFAULT_DB_XZ)
-    raise UsageError(
-        f"No database in {DATA_DIR}. Build it with build/build_db.py "
-        "or download a release zip, which includes data/mtg.sqlite.xz."
+    raise UsageError(no_data_message())
+
+
+# The dataset in use for this run (set by active_dataset), so `info` can report it.
+_ACTIVE: dict = {}
+
+
+def active_dataset():
+    """The newest bundled or downloaded dataset for the chosen language, or None."""
+    if "ds" not in _ACTIVE:
+        lang = dataset.chosen_language(DATA_DIR)
+        try:
+            _ACTIVE["ds"] = dataset.best(DATA_DIR, lang)
+        except dataset.DatasetError as e:
+            print(f"warning: {e}", file=sys.stderr)
+            _ACTIVE["ds"] = None
+    return _ACTIVE["ds"]
+
+
+def no_data_message() -> str:
+    lang = dataset.chosen_language(DATA_DIR)
+    state = dataset.read_state(lang)
+    reason = state.get("error") or "no download was tried (automatic updates are off)"
+    return (
+        f"No card data found. This skill gets its data from {dataset.RELEASES_URL} "
+        f"({dataset.archive_name(lang)}), and the download failed: {reason}\n"
+        "Without data, answer from general knowledge only and say the card data was unavailable."
     )
+
+
+def uses_release_data(args) -> bool:
+    """True when this run reads release datasets, not explicit or local dev files."""
+    if getattr(args, "db", None) or os.environ.get("MTG_DB") or DEFAULT_DB.exists():
+        return False
+    if not getattr(args, "needs_db", True) and (
+            getattr(args, "rules", None) or os.environ.get("MTG_RULES") or DEFAULT_RULES.exists()):
+        return False  # rules commands with their own rules file
+    return True
+
+
+def auto_update(args) -> None:
+    """Once a day (and whenever there is no data at all), fetch newer data if the network allows.
+
+    Never fails the command: on any error the local data is used as it is.
+    """
+    if not dataset.auto_update_enabled() or not uses_release_data(args):
+        return
+    lang = dataset.chosen_language(DATA_DIR)
+    try:
+        have_data = dataset.best(DATA_DIR, lang) is not None or DEFAULT_DB_XZ.exists()
+    except dataset.DatasetError:
+        have_data = False
+    try:
+        result = dataset.check_for_update(DATA_DIR, lang, force=not have_data)
+    except dataset.DatasetError:
+        return  # no network etc.; find_db explains if there is no data at all
+    if result["status"] == "updated":
+        _ACTIVE.clear()
+        print(f"Updated card data to {dataset.describe(result['dataset'])}.", file=sys.stderr)
+    elif result["status"] == "needs_new_skill":
+        latest = result["latest"].get("version", "a newer release")
+        print(f"note: card data {latest} needs a newer version of this skill; still using the "
+              f"installed data. Update the skill from {dataset.RELEASES_URL}.", file=sys.stderr)
 
 
 def connect(path: str | None) -> sqlite3.Connection:
@@ -648,7 +716,72 @@ def cmd_info(conn, args):
         meta["comprehensive_rules_effective"] = load_rules(args.rules).effective or "unknown"
     except UsageError:
         meta["comprehensive_rules_effective"] = "not bundled"
+    ds = _ACTIVE.get("ds")
+    if ds is not None and uses_release_data(args):
+        meta["data_version"] = ds.info.get("version") or "unversioned"
+        meta["data_source"] = ds.source
     emit(args, meta, "\n".join(f"{k}: {v}" for k, v in meta.items()))
+
+
+# ------------------------------------------------------------------------ data
+
+def cmd_data(conn, args):
+    """`data status` shows which data is in use; `data update` downloads the newest now."""
+    lang = (args.language or dataset.chosen_language(DATA_DIR)).strip().lower()
+    if args.action == "update":
+        if args.language:
+            dataset.save_language(lang)
+        try:
+            result = dataset.check_for_update(DATA_DIR, lang, force=True)
+        except dataset.DatasetError as e:
+            raise online.OnlineError(str(e))
+        _ACTIVE.clear()
+        status = result["status"]
+        if status == "updated":
+            text = f"Downloaded card data {dataset.describe(result['dataset'])}."
+        elif status == "up_to_date":
+            text = f"Card data is up to date: {dataset.describe(result['dataset'])}."
+        else:
+            text = (f"The latest card data ({result['latest'].get('version')}) needs a newer version "
+                    f"of this skill. Download the skill again from {dataset.RELEASES_URL}.")
+        emit(args, {"status": status, "language": lang,
+                    "dataset": result["dataset"].summary() if result.get("dataset") else None}, text)
+        return
+
+    # status
+    info: dict = {"language": lang, "auto_update": dataset.auto_update_enabled(),
+                  "download_from": dataset.base_url()}
+    if getattr(args, "db", None) or os.environ.get("MTG_DB"):
+        info["in_use"] = {"source": "explicit --db / $MTG_DB"}
+    elif DEFAULT_DB.exists():
+        info["in_use"] = {"source": "local build", "path": str(DEFAULT_DB)}
+    else:
+        ds = active_dataset()
+        info["in_use"] = ds.summary() if ds else None
+        if ds:
+            info["in_use"]["age_days"] = round(dataset.age_days(ds), 1)
+    info["bundled"] = sorted(dataset.bundled_archives(DATA_DIR))
+    state = dataset.read_state(lang)
+    if state.get("checked_at"):
+        info["last_check"] = dt_text(state["checked_at"])
+        latest = state.get("latest") or {}
+        info["latest_release_data"] = latest.get("version")
+        if latest and str(latest.get("schema_version")) != str(dataset.SCHEMA_VERSION):
+            info["note"] = "The latest data needs a newer version of this skill."
+        if state.get("error"):
+            info["last_error"] = state["error"]
+    lines = []
+    for k, v in info.items():
+        if isinstance(v, dict):
+            lines.append(f"{k}:")
+            lines.extend(f"  {kk}: {vv}" for kk, vv in v.items())
+        else:
+            lines.append(f"{k}: {v if v is not None else 'none'}")
+    emit(args, info, "\n".join(lines))
+
+
+def dt_text(ts: float) -> str:
+    return datetime.datetime.fromtimestamp(float(ts), datetime.timezone.utc).isoformat(timespec="minutes")
 
 
 # ----------------------------------------------------------------------- online
@@ -762,10 +895,18 @@ ONLINE_COMMANDS = {"scryfall", "price", "combos"}
 
 def load_rules(path: str | None) -> cr.Rules:
     explicit = path or os.environ.get("MTG_RULES")
-    rules_path = Path(explicit) if explicit else DEFAULT_RULES
+    if explicit:
+        rules_path = Path(explicit)
+    elif DEFAULT_RULES.exists():
+        rules_path = DEFAULT_RULES
+    else:
+        ds = active_dataset()
+        rules_path = ds.rules if ds is not None else None
+        if rules_path is None:
+            raise UsageError(no_data_message())
     if not rules_path.exists():
         raise UsageError(
-            f"Comprehensive Rules not found at {rules_path}. Release zips include data/rules.txt; "
+            f"Comprehensive Rules not found at {rules_path}. Release datasets include rules.txt; "
             "for a local build run build/fetch_rules.py."
         )
     try:
@@ -907,6 +1048,14 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("info", parents=[common], help="Database build info")
     p.set_defaults(func=cmd_info)
 
+    p = sub.add_parser("data", parents=[common], help="Card data in use; 'update' downloads the newest",
+                       description="status (default) shows which card data is in use and when it was "
+                                   "last checked. update downloads the latest release's data now "
+                                   "(needs network).")
+    p.add_argument("action", nargs="?", choices=["status", "update"], default="status")
+    p.add_argument("--language", help="Dataset language code (en, de, ja, ...); 'update' remembers it")
+    p.set_defaults(func=cmd_data, needs_db=False, manages_data=True)
+
     p = sub.add_parser("scryfall", parents=[common], help="[online] Scryfall search, incl. otag: function tags",
                        description="Full Scryfall syntax: otag:ramp id<=bg f:commander usd<1 ...")
     p.add_argument("query", nargs="+")
@@ -951,6 +1100,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     conn = None
     try:
+        if not getattr(args, "manages_data", False):
+            auto_update(args)
         if args.command in ONLINE_COMMANDS:
             # Online commands work without the database; combos --deck uses it to fix names if present.
             try:

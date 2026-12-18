@@ -1,7 +1,8 @@
 # Card database schema
 
 Built by `build/build_db.py` from MTGJSON `AllPrintings`; shipped as
-`data/mtg.sqlite.xz` and unpacked by `scripts/mtg.py`. Query it with
+`mtg.sqlite` inside the dataset archive (`mtg-dataset-<lang>.tar.xz`), which
+`scripts/mtg.py` unpacks or downloads (see `mtg.py data`). Query it with
 `python3 scripts/mtg.py sql "..."`.
 
 To keep the file small, the base tables use integer card ids. **Query the

@@ -5,9 +5,11 @@ Claude Agent Skills for Magic: The Gathering.
 ## `mtg` skill
 
 Card lookup and deckbuilding help backed by an offline database built from
-[MTGJSON](https://mtgjson.com). Because the data ships inside the skill, Claude
+[MTGJSON](https://mtgjson.com). Because the data is a local file, Claude
 can look up Oracle text, legality, rulings, printings, and sets without hitting
-any API rate limits.
+any API rate limits. The data is published separately from the skill and
+refreshed weekly, so the skill picks up new cards and banlists without being
+reinstalled.
 
 What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
 
@@ -28,88 +30,171 @@ the sandbox has no network, they say so and Claude answers from the offline data
 
 ### Install
 
-The card database only ships in the release zip. It is not committed to this repo.
+Card data is not committed to this repo. Each GitHub release attaches it, under
+file names that never change, so `releases/latest/download/<name>` is always the newest:
+
+| Asset | What it is | Use it for |
+|-------|------------|------------|
+| `mtg-skill-bundle-en.zip` | Skill + English card data and rules | claude.ai uploads (works without network) |
+| `mtg-skill.zip` | Skill only, no data | Anywhere with network: downloads data on first use |
+| `mtg-plugin.zip` | Claude Code plugin (skill only) | Installed by the marketplace below |
+| `mtg-dataset-en.tar.xz` | Card database + Comprehensive Rules | Data only; what the skill downloads |
+| `mtg-dataset-en.json` | That dataset's version, schema and sha256 | What the skill checks for updates |
+| `data-fingerprint.json` | Banlists, sets and rules summary | What the weekly refresh compares against |
+
+Other languages get their own `mtg-dataset-<lang>.*` and `mtg-skill-bundle-<lang>.zip`
+(each holds English plus that language).
 
 #### Claude (claude.ai and the desktop app)
 
-1. Open the [latest release](../../releases/latest) and download
-   `mtg-skill-<version>-en.zip` from **Assets**. Don't unzip it.
+1. Download [`mtg-skill-bundle-en.zip`](../../releases/latest/download/mtg-skill-bundle-en.zip)
+   from the latest release. Don't unzip it.
 2. In Claude, open **Settings > Capabilities** and turn on **Code execution and
    file creation**. Skills need it, because the skill runs a Python script.
 3. Open **Customize > Skills** ([claude.ai/customize/skills](https://claude.ai/customize/skills)),
    upload the zip, and make sure the `mtg` skill is toggled on.
-4. Optional, for prices, Scryfall tags, and combos: allow network access for
-   code execution, and add `api.scryfall.com` and `backend.commanderspellbook.com`
-   if your settings use an allowlist.
+4. Optional: allow network access for code execution. With `github.com`,
+   `objects.githubusercontent.com` and `release-assets.githubusercontent.com`
+   allowed, the skill fetches newer card data by itself (once a day at most).
+   Add `api.scryfall.com` and `backend.commanderspellbook.com` for prices,
+   Scryfall tags, and combos.
 5. Check it works: start a new chat and ask something like
    *"What does Lightning Bolt do, and is it legal in Pauper?"*. Claude should run
    the skill's script instead of answering from memory.
 
-#### Claude Code
+#### Claude Code (plugin)
 
-Unzip the release into your skills folder:
+This repo is a Claude Code plugin marketplace. In a Claude Code session, run:
+
+```
+/plugin marketplace add rmayobre/mtg-skills
+/plugin install mtg@mtg-skills
+```
+
+Then run `/reload-plugins` (or start a new session). The skill shows up as
+`mtg:mtg`. The plugin holds only the skill; the first command downloads the
+card data (about 10 MB) into `~/.cache/mtg-skill/` and checks for newer data
+once a day after that. Plugin updates are only needed for skill changes.
+
+If you have no GitHub SSH key and `/plugin marketplace add` fails, set
+`CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` before starting Claude Code.
+
+#### Claude Code (plain skill)
+
+Or unzip a release zip into your skills folder (the bundle works offline,
+`mtg-skill.zip` downloads data on first use):
 
 ```bash
-# Personal skill, available in every project
-unzip mtg-skill-<version>-en.zip -d ~/.claude/skills/
-
-# Or for a single project
-unzip mtg-skill-<version>-en.zip -d .claude/skills/
+unzip mtg-skill-bundle-en.zip -d ~/.claude/skills/   # every project
+unzip mtg-skill-bundle-en.zip -d .claude/skills/     # one project
 ```
 
 You should end up with `~/.claude/skills/mtg/SKILL.md`. Restart Claude Code to pick it up.
 
-#### Updating
+#### Card data updates
 
-Each release is built from the newest MTGJSON data. To update, delete the old `mtg`
-skill and install the new zip the same way. To see which data a build has, ask
-Claude to run `python3 scripts/mtg.py info` from the skill.
+The skill finds its data in this order:
+
+1. `--db` / `MTG_DB` and `--rules` / `MTG_RULES`
+2. `data/mtg.sqlite` and `data/rules.txt` in the skill folder (local builds)
+3. The newest of the bundled dataset (`data/mtg-dataset-<lang>.tar.xz`) and any
+   downloaded one, unpacked into `~/.cache/mtg-skill/` (or `MTG_CACHE_DIR`)
+
+At most once a day, a command asks the latest release for `mtg-dataset-<lang>.json`.
+If the release's data is newer, uses the same database schema, and its sha256
+matches, it is downloaded and used. Without network the check fails quietly and
+the local data is used. A dataset that needs a newer skill (a schema change) is
+never installed; the skill says to update instead.
+
+```bash
+python3 scripts/mtg.py data                  # what is in use, last check, latest release
+python3 scripts/mtg.py data update           # check and download now
+python3 scripts/mtg.py data update --language de   # switch to the German dataset
+```
+
+Settings: `MTG_AUTO_UPDATE=0` turns the daily check off, `MTG_UPDATE_HOURS`
+changes its interval, `MTG_DATASET_LANG` picks the language, and
+`MTG_DATASET_URL` downloads from another place (a fork's releases, or a local
+`file://` folder).
+
+### Versions
+
+Releases are `vX.Y.Z`:
+
+- **X** major changes.
+- **Y** skill or code changes (scripts, `SKILL.md`, references, the build).
+- **Z** data refreshes: the same code as `vX.Y.0` with newer card data and rules.
+
+Every Monday the release workflow rebuilds the data with the code of the latest
+release's tag and, only if banlists, sets, or rules changed, publishes
+`vX.Y.(Z+1)` on that same commit. So a patch release never ships unreleased code,
+and an installed skill keeps getting fresh data without being reinstalled.
+
+v2.0.0 is the first release with separate data downloads (v1.x bundled the
+data inside the skill zip). Weekly refreshes start from it: v2.0.1, v2.0.2, ...
+
+To release skill or code changes, merge them, then run **Actions > Build and
+release skill > Run workflow** with `release` = `minor` (or `major`). That
+builds the branch and publishes `vX.(Y+1).0`. Pushing a `vX.Y.Z` tag yourself
+also works. Pull requests that touch the build or the skill run the whole build
+as a dry run and upload the assets as a workflow artifact.
 
 ### Build it yourself
 
 Requires Python 3.9+ and nothing else.
 
 ```bash
-python3 build/build_db.py --out dist/mtg.sqlite --xz skills/mtg/data/mtg.sqlite.xz   # English only (default)
-python3 build/build_db.py --languages en,de --out dist/mtg.sqlite --xz skills/mtg/data/mtg.sqlite.xz
-python3 build/package_skill.py skills/mtg dist/mtg-skill-dev-en.zip --max-mb 29
+# Database and rules for local testing; mtg.py reads data/ directly
+python3 build/build_db.py --out skills/mtg/data/mtg.sqlite              # English only (default)
+python3 build/build_db.py --languages en,de --out skills/mtg/data/mtg.sqlite
+python3 build/fetch_rules.py --out skills/mtg/data/rules.txt
+
+# Release-style files
+python3 build/make_dataset.py --db skills/mtg/data/mtg.sqlite --rules skills/mtg/data/rules.txt \
+    --language en --version dev --out-dir dist
+python3 build/package_skill.py skills/mtg dist/mtg-skill.zip --max-mb 29
+python3 build/package_skill.py skills/mtg dist/mtg-skill-bundle-en.zip --max-mb 29 \
+    --dataset dist/mtg-dataset-en.tar.xz
 ```
 
-Claude limits a skill to 30 MB uncompressed, so the database ships
-xz-compressed and the query script unpacks it to a temp folder the first time it
-runs (a few seconds). The packaging step fails if the skill is over 29 MB.
-
-```bash
-# Local testing can skip compression: the script also reads data/mtg.sqlite directly
-python3 build/build_db.py --out skills/mtg/data/mtg.sqlite
-```
+`package_skill.py` never packs what is in `data/`; card data goes in only with
+`--dataset`. Claude limits a skill to 30 MB uncompressed, so the bundle carries
+the xz-compressed dataset and the script unpacks it on first run (a few
+seconds). Packaging fails if the skill is over 29 MB.
 
 The Comprehensive Rules come from Wizards' [rules page](https://magic.wizards.com/en/rules).
 The file name changes with each rules update, so `build/fetch_rules.py` reads the
-page for the current TXT link, cleans up its encoding, and writes `data/rules.txt`:
+page for the current TXT link, cleans up its encoding, and writes `rules.txt`:
 
 ```bash
-python3 build/fetch_rules.py --out skills/mtg/data/rules.txt
 python3 build/fetch_rules.py --url "https://media.wizards.com/.../MagicCompRules 20261106.txt" --out skills/mtg/data/rules.txt
 python3 build/fetch_rules.py --input "MagicCompRules 20261106.txt" --out skills/mtg/data/rules.txt  # already downloaded
 ```
 
-### Release
+If the rules link can't be found during a release, run the workflow manually and set `rules_url`.
 
-Push a `v*` tag; `.github/workflows/release.yml` builds and publishes the zip.
-Each build downloads the newest MTGJSON data and the newest Comprehensive Rules.
-If the rules link can't be found, run the workflow manually and set `rules_url`.
+## Credits
 
-Release assets are named `mtg-skill-<version>-<languages>.zip`, with the language
-codes at the end, for example `mtg-skill-v0.1.0-en.zip`. Tag pushes build English
-only. To add another language build to an existing release, run the workflow
-manually with `languages` set (for example `en,de`) and `tag` set to that release.
-That attaches `mtg-skill-v0.1.0-en-de.zip` next to the English zip.
+This project stands on the work of others. Thank you to:
 
-## Data and licensing
+- **[MTGJSON](https://mtgjson.com)** ([GitHub](https://github.com/mtgjson/mtgjson)),
+  by Zach Halpern and the MTGJSON team and contributors, for every bit of card
+  data: Oracle text, legalities, rulings, printings, and sets. MTGJSON data is
+  MIT licensed (Copyright © 2018 – Present, Zach Halpern); its license notice
+  ships in every skill zip and dataset as
+  [`NOTICE.md`](skills/mtg/NOTICE.md). If MTGJSON helps you too, consider
+  supporting it through the links on their site.
+- **[Scryfall](https://scryfall.com)** and its community taggers, for the
+  [API](https://scryfall.com/docs/api) behind prices, images, and function tags.
+- **[Commander Spellbook](https://commanderspellbook.com)** and its contributors,
+  for the combo database.
+- **Wizards of the Coast**, for the [Comprehensive Rules](https://magic.wizards.com/en/rules).
 
-Card data comes from MTGJSON. The Comprehensive Rules come from Wizards of the
-Coast. Online lookups use the [Scryfall API](https://scryfall.com/docs/api) and
-[Commander Spellbook](https://commanderspellbook.com). Magic: The Gathering card
-text, names, and rules are © Wizards of the Coast. This project is unofficial
-Fan Content and is not approved or endorsed by Wizards of the Coast.
+Magic: The Gathering, its card names, text, mana symbols, and rules are
+© Wizards of the Coast LLC. This project is unofficial Fan Content permitted
+under the [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy).
+Not approved/endorsed by Wizards. Portions of the materials used are property
+of Wizards of the Coast. ©Wizards of the Coast LLC.
+
+This repository's own code is under the BSD 3-Clause License ([LICENSE](LICENSE)).
+Full third-party license texts are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

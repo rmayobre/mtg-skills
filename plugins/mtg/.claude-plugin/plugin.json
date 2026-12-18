@@ -1,0 +1,22 @@
+{
+  "name": "mtg",
+  "displayName": "Magic: The Gathering",
+  "description": "Offline Magic: The Gathering card lookup, Comprehensive Rules search, and deck checking from MTGJSON data that refreshes weekly, plus optional Scryfall prices and tags and Commander Spellbook combos.",
+  "author": {
+    "name": "rmayobre",
+    "url": "https://github.com/rmayobre"
+  },
+  "homepage": "https://github.com/rmayobre/mtg-skills",
+  "repository": "https://github.com/rmayobre/mtg-skills",
+  "license": "BSD-3-Clause",
+  "keywords": ["magic-the-gathering", "mtg", "cards", "rules", "deckbuilding", "commander"],
+  "network": {
+    "hosts": [
+      "github.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com",
+      "api.scryfall.com",
+      "backend.commanderspellbook.com"
+    ]
+  }
+}
