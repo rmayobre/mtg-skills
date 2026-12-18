@@ -21,6 +21,12 @@ Online (need network; see online.py):
   scryfall QUERY       Scryfall search syntax, incl. function tags (otag:ramp)
   price NAME           Today's prices, image and purchase links from Scryfall
   combos               Commander Spellbook combos for cards or a decklist
+  budget NAME|--deck F Cheaper cards with the same role (Scryfall tags + prices)
+
+Your collection (stored outside the skill; see collection.py):
+  collection import F  Add a ManaBox/Deckbox/Moxfield/... CSV or a plain list
+  collection [status|list|have|missing|commanders|export|clear]
+  search --owned       Limit a search to cards you own
 
 Add --json to any command for machine-readable output.
 """
@@ -38,10 +44,13 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import urllib.parse
 from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import budget  # noqa: E402  (sibling module: budget swap roles and queries)
+import collection as coll  # noqa: E402  (sibling module: the user's card collection)
 import dataset  # noqa: E402  (sibling module: finds, unpacks, and updates card data)
 import online  # noqa: E402  (sibling module, stdlib only)
 import rules as cr  # noqa: E402  (sibling module: Comprehensive Rules parser)
@@ -463,6 +472,9 @@ def cmd_search(conn, args):
         where.append("c.can_be_commander = 1")
     if not args.include_funny:
         where.append("c.is_funny = 0")
+    if args.owned:
+        load_owned_table(conn)
+        where.append("c.name IN (SELECT name FROM temp.owned)")
 
     order = {
         "name": "c.name",
@@ -800,12 +812,14 @@ def cmd_scryfall(conn, args):
     cards = result["cards"]
     if not cards:
         print("Scryfall: no cards matched.")
+        print(online.source_line(online.SCRYFALL_SITE, result["url"]))
         return
     print(f"Scryfall: {result['total']} card(s) match; showing {len(cards)}.")
     for c in cards:
         print(f"{c['name']}  {c['mana_cost'] or ''}  — {c['type_line']}  [{_price_text(c['prices'])}]")
         if args.show_text and c["oracle_text"]:
             print("    " + c["oracle_text"].replace("\n", "\n    "))
+    print(online.source_line(online.SCRYFALL_SITE, result["url"]))
 
 
 def cmd_price(conn, args):
@@ -816,9 +830,9 @@ def cmd_price(conn, args):
     ]
     if c["image"]:
         lines.append(f"Image: {c['image']}")
-    lines.append(f"Scryfall: {c['scryfall_uri']}")
     for shop, url in c["purchase_uris"].items():
         lines.append(f"Buy ({shop}): {url}")
+    lines.append(online.source_line(online.SCRYFALL_SITE, c["scryfall_uri"]))
     emit(args, c, "\n".join(lines))
 
 
@@ -868,6 +882,7 @@ def cmd_combos(conn, args):
             lines += _format_combo(v)
         if result["almost_with_more_colors"]:
             lines.append(f"({result['almost_with_more_colors']} more need colors outside the deck's identity)")
+        lines.append(online.source_line(online.SPELLBOOK_SITE))
         print("\n".join(lines))
         return
 
@@ -885,10 +900,351 @@ def cmd_combos(conn, args):
     lines = [f"Commander Spellbook: {result['total']} combo(s) for {result['query']}; showing {len(result['combos'])}."]
     for v in result["combos"]:
         lines += _format_combo(v)
+    search = f"{online.SPELLBOOK_SITE}/search/?{urllib.parse.urlencode({'q': result['query']})}"
+    lines.append(online.source_line(online.SPELLBOOK_SITE, search))
     print("\n".join(lines))
 
 
-ONLINE_COMMANDS = {"scryfall", "price", "combos"}
+ONLINE_COMMANDS = {"scryfall", "price", "combos", "budget"}
+
+
+# ------------------------------------------------------------------ collection
+
+def load_owned_table(conn) -> dict:
+    """Put the user's collection in a temp table `owned(name, qty)` for SQL joins.
+
+    The database is opened read-only, but TEMP tables live in a separate
+    in-memory database, so this works. Returns name -> qty.
+    """
+    data = coll.load()
+    owned = coll.owned_counts(data)
+    if not owned:
+        raise UsageError(f"No collection imported yet ({coll.path()}). Run `collection import FILE` first.")
+    conn.execute("CREATE TEMP TABLE IF NOT EXISTS owned (name TEXT PRIMARY KEY, qty INTEGER)")
+    conn.execute("DELETE FROM temp.owned")
+    conn.executemany("INSERT INTO temp.owned VALUES (?, ?)", owned.items())
+    return owned
+
+
+def exact_name(conn, raw: str):
+    """Canonical card name for an exact (case-insensitive) or face name, else None.
+
+    Imports use this rather than resolve_name: a fuzzy guess on thousands of
+    collection rows would silently file cards under the wrong name.
+    """
+    q = raw.strip()
+    for sql in (
+        "SELECT name FROM card_names WHERE name = ? COLLATE NOCASE LIMIT 1",
+        "SELECT name FROM cards WHERE face_name = ? COLLATE NOCASE LIMIT 1",
+        "SELECT name FROM foreign_names WHERE foreign_name = ? COLLATE NOCASE LIMIT 1",
+    ):
+        row = conn.execute(sql, (q,)).fetchone()
+        if row:
+            return row["name"]
+    # "Fire/Ice" or "Fire // Ice" spelled with other spacing
+    if "/" in q:
+        parts = [p.strip() for p in q.split("/") if p.strip()]
+        row = conn.execute("SELECT name FROM card_names WHERE name = ? COLLATE NOCASE LIMIT 1",
+                           (" // ".join(parts),)).fetchone()
+        if row:
+            return row["name"]
+    return None
+
+
+def read_input(file: str) -> str:
+    if file == "-":
+        return sys.stdin.read()
+    try:
+        return Path(file).read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        return Path(file).read_text(encoding="latin-1")
+
+
+def deck_wanted(conn, text: str, extra_commanders=()) -> tuple:
+    """(wanted name -> qty, commander names, unknown names) for a decklist."""
+    main, side, commanders = parse_deck(text, blank_line_sideboard=False)
+    for c in extra_commanders:
+        main.pop(c, None)
+        commanders[c] = 1
+    wanted, unknown, cmdrs = Counter(), [], []
+    for section in (commanders, main):
+        for n, q in section.items():
+            try:
+                name = resolve_name(conn, n)
+            except UsageError:
+                unknown.append(n)
+                continue
+            wanted[name] += q
+            if section is commanders:
+                cmdrs.append(name)
+    return wanted, cmdrs, unknown
+
+
+def _money(x) -> str:
+    return "?" if x is None else f"${x:,.2f}"
+
+
+def cmd_collection(conn, args):
+    action, rest = args.action, args.target
+    if action == "import":
+        if not rest:
+            raise UsageError("Give the file to import: collection import FILE (or - for stdin)")
+        rows = coll.parse(read_input(rest[0]))
+        if not rows:
+            raise UsageError("No cards found in that file.")
+        data = coll.empty() if args.replace else coll.load()
+        result = coll.merge(data, rows, lambda n: exact_name(conn, n),
+                            "stdin" if rest[0] == "-" else Path(rest[0]).name)
+        where = coll.save(data)
+        result.update(coll.summary(data))
+        lines = [f"Imported {result['cards_added']} cards ({result['unique_added']} unique) into {where}.",
+                 f"Collection now: {result['total_cards']} cards, {result['unique_cards']} unique."]
+        if result["unknown"]:
+            names = list(result["unknown"])
+            lines.append(f"{len(names)} name(s) not found in the card data (kept as unresolved): "
+                         + "; ".join(names[:15]) + (" ..." if len(names) > 15 else ""))
+        emit(args, result, "\n".join(lines))
+        return
+
+    if action == "clear":
+        removed = coll.clear()
+        emit(args, {"cleared": removed, "path": str(coll.path())},
+             f"Deleted the collection at {coll.path()}." if removed else "There was no collection to delete.")
+        return
+
+    data = coll.load()
+    owned = coll.owned_counts(data)
+
+    if action == "status":
+        s = coll.summary(data)
+        if not owned:
+            emit(args, s, f"No collection imported yet. It would be stored at {s['path']}.")
+            return
+        lines = [f"Collection at {s['path']} (updated {s['updated']})",
+                 f"{s['total_cards']} cards, {s['unique_cards']} unique, {s['foil_cards']} foil",
+                 f"Imported from: {', '.join(s['sources']) or '?'}"]
+        if s["unresolved"]:
+            lines.append(f"{len(s['unresolved'])} unresolved name(s): " + "; ".join(list(s["unresolved"])[:10]))
+        emit(args, s, "\n".join(lines))
+        return
+
+    if not owned:
+        raise UsageError(f"No collection imported yet ({coll.path()}). Run `collection import FILE` first.")
+
+    if action in ("list", "export"):
+        needle = " ".join(rest).lower()
+        items = sorted((n, e) for n, e in data["cards"].items() if needle in n.lower())
+        if action == "list":
+            items = items[:args.limit]
+        emit(args, [{"name": n, **e} for n, e in items],
+             "\n".join(f"{e['qty']} {n}" for n, e in items) or "No cards matched.")
+        return
+
+    if action == "have":
+        if not rest:
+            raise UsageError("Give card names: collection have NAME [NAME ...] (quote names with spaces)")
+        result = []
+        for raw in rest:
+            try:
+                name = resolve_name(conn, raw)
+            except UsageError:
+                name = raw
+            e = data["cards"].get(name, {})
+            result.append({"name": name, "qty": e.get("qty", 0), "foil": e.get("foil", 0), "sets": e.get("sets", [])})
+        emit(args, result, "\n".join(
+            f"{r['name']}: {r['qty']} owned" + (f" ({r['foil']} foil)" if r["foil"] else "")
+            + (f", sets {', '.join(r['sets'])}" if r["sets"] else "") for r in result))
+        return
+
+    if action == "missing":
+        if not rest:
+            raise UsageError("Give a decklist file: collection missing FILE [--prices]")
+        wanted, _, unknown = deck_wanted(conn, read_input(rest[0]), args.commander or [])
+        short = coll.missing(wanted, owned, ignore=BASIC_LANDS)
+        # Basic lands count as owned: everyone has them.
+        have = sum(q if n in BASIC_LANDS else min(q, owned.get(n, 0)) for n, q in wanted.items())
+        result = {"deck_cards": sum(wanted.values()), "owned_cards": have,
+                  "missing": [{"name": n, **v} for n, v in sorted(short.items())], "unknown": unknown}
+        price_error = None
+        if args.prices and short:
+            try:
+                priced = online.scryfall_prices(list(short))
+                total = 0.0
+                for m in result["missing"]:
+                    card = priced["cards"].get(m["name"])
+                    each = online.usd(card) if card else None
+                    m["usd_each"] = each
+                    m["scryfall_uri"] = card.get("scryfall_uri") if card else None
+                    m["usd"] = None if each is None else round(each * m["short"], 2)
+                    total += m["usd"] or 0
+                result["missing"].sort(key=lambda m: -(m.get("usd") or 0))
+                result["usd_total"] = round(total, 2)
+                result["source"] = online.SCRYFALL_SITE
+            except online.OnlineError as e:
+                price_error = e
+        lines = [f"You own {result['owned_cards']} of the deck's {result['deck_cards']} cards "
+                 f"(basic lands not counted as missing). Missing {sum(v['short'] for v in short.values())}:"]
+        for m in result["missing"]:
+            price = f"  {_money(m.get('usd'))}" if "usd" in m else ""
+            if m.get("scryfall_uri"):
+                price += f"  {m['scryfall_uri']}"
+            have = f" (have {m['own']})" if m["own"] else ""
+            lines.append(f"{m['short']} {m['name']}{have}{price}")
+        if "usd_total" in result:
+            lines.append(f"Estimated cost: {_money(result['usd_total'])} (Scryfall daily prices, typical printing)")
+            lines.append(online.source_line(online.SCRYFALL_SITE))
+        if unknown:
+            lines.append("Not found in the card data: " + "; ".join(unknown))
+        emit(args, result, "\n".join(lines))
+        if price_error:
+            raise price_error
+        return
+
+    if action == "commanders":
+        load_owned_table(conn)
+        fmt = (args.format or "commander").lower()
+        rows = conn.execute(
+            "SELECT c.name, max(c.color_identity) AS identity, max(c.type_line) AS type_line, "
+            "max(c.can_be_commander) AS can_cmd FROM cards c JOIN temp.owned o ON o.name = c.name "
+            "WHERE EXISTS (SELECT 1 FROM card_legality l JOIN formats f ON f.id = l.format_id "
+            "  WHERE l.card_id = c.card_id AND f.name = ? AND l.status = 1) "
+            "GROUP BY c.name", (fmt,)).fetchall()
+        pool = [(r["name"], set(r["identity"] or ""), "Land" in (r["type_line"] or "")) for r in rows]
+        out = []
+        for r in rows:
+            if not r["can_cmd"]:
+                continue
+            ident = set(r["identity"] or "")
+            fits = [p for p in pool if p[1] <= ident and p[0] != r["name"]]
+            out.append({"commander": r["name"], "identity": r["identity"] or "C",
+                        "owned_playable": len(fits), "owned_nonland": sum(1 for p in fits if not p[2]),
+                        "owned_lands": sum(1 for p in fits if p[2])})
+        out.sort(key=lambda x: (-x["owned_nonland"], x["commander"]))
+        out = out[:args.limit]
+        emit(args, out, "\n".join(
+            f"{x['commander']} ({x['identity']}): {x['owned_nonland']} nonland + {x['owned_lands']} land cards you own fit"
+            for x in out) or "You own no cards that can be a commander in this format.")
+        return
+
+    raise UsageError(f"Unknown collection action {action!r}")
+
+
+# ---------------------------------------------------------------------- budget
+
+def card_brief(conn, name: str):
+    """Offline facts budget swaps need: name, text, type_line, mana_value, identity."""
+    if conn is None:
+        return None
+    try:
+        name = resolve_name(conn, name)
+    except UsageError:
+        return None
+    faces = card_faces(conn, name)
+    return {
+        "name": name,
+        "text": "\n".join(f["text"] or "" for f in faces),
+        "type_line": " // ".join(f["type_line"] or "" for f in faces),
+        "mana_value": faces[0]["mana_value"],
+        "identity": faces[0]["color_identity"] or "",
+    }
+
+
+def find_swaps(conn, name: str, args, *, identity=None, price=None, owned=None) -> dict:
+    """Cheaper cards with the same role as `name` (one Scryfall search)."""
+    info = card_brief(conn, name)
+    if info is None:  # no offline data: describe the card from Scryfall instead
+        c = online.scryfall_card(name)
+        info = {"name": c["name"], "text": c["oracle_text"], "type_line": c["type_line"],
+                "mana_value": None, "identity": c["color_identity"]}
+        price = online.usd(c) if price is None else price
+    if price is None and args.max_price is None:
+        price = online.usd(online.scryfall_card(info["name"]))
+    roles = [args.tag] if args.tag else budget.roles(info["text"], info["type_line"])
+    result = {"card": info["name"], "usd": price, "roles": roles, "query": None, "url": None, "swaps": []}
+    if not roles:
+        result["note"] = ("Could not tell this card's role from its text. Pass --tag with a Scryfall "
+                          "function tag (e.g. removal, ramp, card-draw).")
+        return result
+    ceiling = args.max_price if args.max_price is not None else price
+    max_mv = None
+    if not args.any_mv and info["mana_value"] is not None:
+        max_mv = info["mana_value"] + 1
+    query = budget.swap_query(
+        info["name"], roles[0],
+        identity=identity if identity is not None else info["identity"],
+        fmt=args.format, max_usd=ceiling, max_mv=max_mv,
+        card_type=budget.main_type(info["type_line"]) if args.same_type else None)
+    found = online.scryfall_search(query, "edhrec", args.limit)
+    result["query"], result["url"] = query, found["url"]
+    for c in found["cards"]:
+        result["swaps"].append({"name": c["name"], "usd": online.usd(c), "mana_cost": c["mana_cost"],
+                                "type_line": c["type_line"], "owned": (owned or {}).get(c["name"], 0),
+                                "oracle_text": c["oracle_text"], "scryfall_uri": c["scryfall_uri"]})
+    if not result["swaps"]:
+        result["note"] = f"Scryfall found nothing for: {query}. Try --tag with another role, --any-mv, or a higher --max-price."
+    return result
+
+
+def _swap_lines(r: dict, show_text: bool) -> list:
+    head = f"{r['card']} ({_money(r['usd'])})"
+    if r["roles"]:
+        head += f" — role: {r['roles'][0]}" + (f" (also {', '.join(r['roles'][1:])})" if len(r["roles"]) > 1 else "")
+    lines = [head]
+    for s in r["swaps"]:
+        owned = f"  [you own {s['owned']}]" if s["owned"] else ""
+        link = f"  {s['scryfall_uri']}" if s.get("scryfall_uri") else ""
+        lines.append(f"  -> {s['name']}  {s['mana_cost'] or ''}  {_money(s['usd'])}{owned}{link}")
+        if show_text and s["oracle_text"]:
+            lines.append("       " + s["oracle_text"].replace("\n", "\n       "))
+    if r.get("note"):
+        lines.append(f"  ({r['note']})")
+    if r.get("url"):
+        lines.append(f"  Search: {r['url']}")
+    return lines
+
+
+def cmd_budget(conn, args):
+    try:
+        owned = coll.owned_counts(coll.load())
+    except coll.CollectionError:
+        owned = {}
+    identity = args.identity
+    if not args.deck:
+        if not args.name:
+            raise UsageError("Give a card name, or --deck FILE")
+        r = find_swaps(conn, " ".join(args.name), args, identity=identity, owned=owned)
+        r["source"] = online.SCRYFALL_SITE
+        emit(args, r, "\n".join(_swap_lines(r, args.show_text) + [online.source_line(online.SCRYFALL_SITE)]))
+        return
+
+    if conn is None:
+        raise UsageError("budget --deck needs the offline card data to read the decklist.")
+    wanted, cmdrs, unknown = deck_wanted(conn, read_input(args.deck), args.commander or [])
+    if identity is None:
+        # Commander: the commander's identity. Otherwise: every color the deck uses.
+        names = cmdrs or list(wanted)
+        letters = set()
+        for n in names:
+            letters |= set((card_faces(conn, n)[0]["color_identity"] or ""))
+        identity = "".join(c for c in COLOR_ORDER if c in letters)
+    candidates = [n for n in wanted if n not in BASIC_LANDS and n not in cmdrs]
+    priced = online.scryfall_prices(candidates)
+    prices = {n: online.usd(priced["cards"].get(n)) for n in candidates}
+    expensive = sorted((n for n in candidates if prices[n] is not None), key=lambda n: -prices[n])
+    if args.over is not None:
+        expensive = [n for n in expensive if prices[n] > args.over]
+    expensive = expensive[:args.top]
+    total = round(sum((prices[n] or 0) * wanted[n] for n in candidates), 2)
+    results = [find_swaps(conn, n, args, identity=identity, price=prices[n], owned=owned) for n in expensive]
+    out = {"identity": identity or "C", "deck_usd": total, "cards": results, "unknown": unknown,
+           "source": online.SCRYFALL_SITE}
+    lines = [f"Deck price about {_money(total)} (Scryfall daily prices, typical printing; basics and commander excluded).",
+             f"Cheaper options for the {len(results)} most expensive card(s), identity {identity or 'C'}:"]
+    for r in results:
+        lines += _swap_lines(r, args.show_text)
+    lines.append(online.source_line(online.SCRYFALL_SITE))
+    emit(args, out, "\n".join(lines))
+
 
 
 # ------------------------------------------------------------- rules commands
@@ -1013,6 +1369,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--order", choices=["name", "mv", "edhrec", "power"], default="edhrec")
     p.add_argument("--limit", type=int, default=25)
     p.add_argument("--show-text", action="store_true", help="Print rules text under each result")
+    p.add_argument("--owned", action="store_true", help="Only cards in your imported collection")
     p.set_defaults(func=cmd_search)
 
     p = sub.add_parser("printings", parents=[common], help="List printings of a card")
@@ -1081,6 +1438,37 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=10)
     p.set_defaults(func=cmd_combos)
 
+    p = sub.add_parser("budget", parents=[common], help="[online] Cheaper cards with the same role",
+                       description="Finds cheaper cards that do the same job, using Scryfall function "
+                                   "tags and prices. The role is guessed from Oracle text; --tag overrides it.")
+    p.add_argument("name", nargs="*", help="Card to replace")
+    p.add_argument("--deck", help="Decklist file ('-' for stdin): swaps for its most expensive cards")
+    p.add_argument("--commander", action="append", help="Commander name (if not in the list)")
+    p.add_argument("--identity", help="Color identity limit, e.g. bg (default: the card's, or the deck's)")
+    p.add_argument("--format", help="Only cards legal in this format (commander, modern, ...)")
+    p.add_argument("--max-price", type=float, help="Price ceiling in USD (default: cheaper than the card)")
+    p.add_argument("--tag", help="Scryfall function tag to match instead of the guessed role")
+    p.add_argument("--same-type", action="store_true", help="Only swaps of the same card type")
+    p.add_argument("--any-mv", action="store_true", help="Allow any mana value (default: up to the card's + 1)")
+    p.add_argument("--over", type=float, help="With --deck: only cards above this USD price")
+    p.add_argument("--top", type=int, default=5, help="With --deck: how many expensive cards to swap")
+    p.add_argument("--limit", type=int, default=5, help="Swaps per card")
+    p.add_argument("--show-text", action="store_true", help="Print Oracle text under each swap")
+    p.set_defaults(func=cmd_budget)
+
+    p = sub.add_parser("collection", parents=[common], help="Your card collection: import, check, compare",
+                       description="status (default) | import FILE [--replace] | list [TEXT] | have NAME... | "
+                                   "missing DECKFILE [--prices] | commanders | export | clear")
+    p.add_argument("action", nargs="?", default="status",
+                   choices=["status", "import", "list", "have", "missing", "commanders", "export", "clear"])
+    p.add_argument("target", nargs="*", help="File, card names, or filter text, depending on the action")
+    p.add_argument("--replace", action="store_true", help="import: replace the collection instead of adding")
+    p.add_argument("--prices", action="store_true", help="missing: add today's prices (online)")
+    p.add_argument("--commander", action="append", help="missing: commander name (if not in the list)")
+    p.add_argument("--format", help="commanders: format to check legality in (default commander)")
+    p.add_argument("--limit", type=int, default=50)
+    p.set_defaults(func=cmd_collection)
+
     # Rules commands read data/rules.txt and do not need the card database.
     p = sub.add_parser("rules", parents=[common], help="Comprehensive Rules by number or keyword",
                        description="With a number (903.4, 702.19b, 903, 9) prints that rule and the rules "
@@ -1115,6 +1503,9 @@ def main(argv: list[str] | None = None) -> int:
     except online.OnlineError as e:
         print(f"online lookup failed: {e}", file=sys.stderr)
         return 3
+    except coll.CollectionError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     except UsageError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

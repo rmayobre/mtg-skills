@@ -17,11 +17,16 @@ What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
 - Search by text, type, colors, color identity, mana value, P/T, keyword, format, rarity, set
 - List printings, rulings, sets
 - Check a decklist against a format (bans, copy limits, deck size, commander color identity) and show its curve
+- Track your collection: import a ManaBox, Deckbox, Moxfield, Archidekt (or any CSV with a
+  name column) export or a plain list, search only cards you own, find commanders you can
+  build around, and list what a decklist still needs
 - Answer rules questions from the bundled Comprehensive Rules: look up a rule by number (`903.4`),
   search by keyword (`commander damage`), or read a glossary term
 - Online, when the sandbox has network access:
   - Scryfall search with function tags (`otag:ramp`, `otag:sacrifice-outlet`) to find cards by role
   - Today's prices, card images, and buy links from Scryfall
+  - What the missing cards for a deck cost, and budget swaps: cheaper cards with the same
+    role (Scryfall function tags + prices) for one card or a deck's most expensive cards
   - Combos from [Commander Spellbook](https://commanderspellbook.com): combos using a card, and the combos a decklist has or is one card away from
 
 The offline commands always work. The online ones call the free Scryfall and
