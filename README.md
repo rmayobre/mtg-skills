@@ -22,6 +22,9 @@ What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
   build around, and list what a decklist still needs
 - Answer rules questions from the bundled Comprehensive Rules: look up a rule by number (`903.4`),
   search by keyword (`commander damage`), or read a glossary term
+- Walk through how specific cards interact (stack and priority, triggers, replacement effects,
+  layers and dependency, state-based actions), citing rule numbers: `interaction` lists the
+  rules each card's text touches, and `cite` reads a rule with the rules it refers to
 - Online, when the sandbox has network access:
   - Scryfall search with function tags (`otag:ramp`, `otag:sacrifice-outlet`) to find cards by role
   - Today's prices, card images, and buy links from Scryfall

@@ -8,7 +8,7 @@ AllPrintings*.json.xz
 !tests/fixtures/*.json
 # Comprehensive Rules downloads (the release build adds data/rules.txt)
 MagicCompRules*.txt
-!tests/fixtures/MagicCompRules.sample.txt
+!tests/fixtures/MagicCompRules.*sample.txt
 
 # Build output
 dist/

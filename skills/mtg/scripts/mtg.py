@@ -16,6 +16,8 @@ Commands:
   data [status|update] Which card data is in use; download the newest now
   rules [NUMBER|WORDS] Comprehensive Rules: a rule by number (903.4) or a keyword search
   glossary TERM        Comprehensive Rules glossary entry
+  interaction CARD ... Rules reading list for how cards interact (see interactions.py)
+  cite NUMBER ...      Rules by number plus the rules they refer to
 
 Online (need network; see online.py):
   scryfall QUERY       Scryfall search syntax, incl. function tags (otag:ramp)
@@ -58,6 +60,7 @@ import edhrec  # noqa: E402  (sibling module: EDHREC commander recommendations, 
 import limited  # noqa: E402  (sibling module: 17Lands draft/sealed helper, online)
 import online  # noqa: E402  (sibling module, stdlib only)
 import rules as cr  # noqa: E402  (sibling module: Comprehensive Rules parser)
+import interactions  # noqa: E402  (sibling module: interaction and cite commands)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 # Local development builds (build/build_db.py, build/fetch_rules.py) write these.
@@ -1489,6 +1492,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("glossary", parents=[common], help="Comprehensive Rules glossary term")
     p.add_argument("term", nargs="+")
     p.set_defaults(func=cmd_glossary, needs_db=False)
+
+    # Rules interaction walkthroughs live in their own module.
+    interactions.register(sub, common, sys.modules[__name__])
     return ap
 
 
