@@ -141,6 +141,7 @@ class OnlineTests(unittest.TestCase):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(req.full_url).query)
         self.assertEqual(query["q"], ["otag:ramp id<=c"])
         self.assertEqual(query["order"], ["edhrec"])
+        self.assertEqual(result["url"], "https://scryfall.com/search?q=otag%3Aramp+id%3C%3Dc")
         self.assertTrue(req.get_header("User-agent"))
         self.assertIn("application/json", req.get_header("Accept"))
 
@@ -169,6 +170,7 @@ class OnlineTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("$1.50", out)
             self.assertIn("https://cards.scryfall.io/normal/sol.jpg", out)
+            self.assertIn("Source: https://scryfall.com (https://scryfall.com/card/c21/263/sol-ring)", out)
         self.assertEqual(len(fake.requests), 1)
 
     def test_price_works_without_database(self):
@@ -207,6 +209,7 @@ class OnlineTests(unittest.TestCase):
         self.assertIn("Sol Ring + Atraxa, Grand Unifier + [An untapper]", out)
         self.assertIn("Infinite colorless mana", out)
         self.assertIn("https://commanderspellbook.com/combo/1-2/", out)
+        self.assertIn("Source: https://commanderspellbook.com (https://commanderspellbook.com/search/?q=", out)
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(fake.requests[0].full_url).query)
         self.assertEqual(query["q"], ['card:"Sol Ring" coloridentity<=wubg'])
 
