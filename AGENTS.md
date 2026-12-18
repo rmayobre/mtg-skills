@@ -13,6 +13,11 @@ skills/mtg/
   scripts/mtg.py    # query CLI the model runs inside its sandbox
   scripts/online.py # optional Scryfall / Commander Spellbook lookups (cached, urllib)
   scripts/rules.py  # Comprehensive Rules parser/search used by `mtg.py rules` and `glossary`
+  scripts/collection.py # the user's collection: CSV/list import, stored outside the skill
+                    # ($MTG_COLLECTION or ~/.mtg-skill/collection.json), owned/missing math
+  scripts/budget.py # budget swaps: guesses a card's role from Oracle text, builds the Scryfall query
+  scripts/edhrec.py # `edhrec` command: EDHREC commander recommendations (online, via online.py)
+  scripts/limited.py # `limited` command: 17Lands draft ratings, pick order, sealed builds (online)
   scripts/dataset.py # finds, unpacks, and downloads card data (dataset archives); daily update check
   NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it,
                     # and keep its MIT text in sync with THIRD_PARTY_LICENSES.md; a test checks)
@@ -36,9 +41,11 @@ tests/
   fixtures/MagicCompRules.sample.txt  # tiny hand-made Comprehensive Rules sample
   test_skill.py                       # builds from the fixture and exercises the CLI
   test_online.py                      # online commands against faked HTTP
+  test_recs.py                        # edhrec and limited commands against faked HTTP
   test_rules.py                       # rules parsing, encodings, rules/glossary commands
   test_fingerprint.py                 # data fingerprint and change detection
   test_dataset.py                     # dataset archives, bundled data, downloads with faked HTTP
+  test_collection.py                  # collection import/missing/commanders, budget swaps (faked HTTP)
 .github/workflows/
   ci.yml            # unit tests on every PR/push
   release.yml       # builds datasets, skill, bundles, plugin; releases (see Releasing)
@@ -55,9 +62,11 @@ tests/
 - **Offline first.** The point of bundling data is avoiding per-IP API rate
   limits (Scryfall etc.), so the offline commands never touch the network.
   Network calls live only in `scripts/online.py` (the opt-in `scryfall`,
-  `price`, and `combos` commands) and `scripts/dataset.py` (data downloads:
-  at most one small check a day, `MTG_AUTO_UPDATE=0` turns it off, failures
-  are silent and fall back to local data). They must cache responses, space out
+  `price`, `combos`, and `budget` commands, and `collection missing --prices`,
+  plus `edhrec.py` and `limited.py`, which fetch through `online.request_json`)
+  and `scripts/dataset.py` (data downloads: at most one small check a day,
+  `MTG_AUTO_UPDATE=0` turns it off, failures are silent and fall back to local
+  data). They must cache responses, space out
   requests, send a generic User-Agent (no user details), fail with a clear
   message when there is no network, and be tested with faked HTTP (never real
   requests in tests).
@@ -91,6 +100,13 @@ To add another skill that shares the card data, put it in the plugin zip under
 `python3 "${CLAUDE_PLUGIN_ROOT}/skills/mtg/scripts/mtg.py"`; Claude Code fills in
 `${CLAUDE_PLUGIN_ROOT}` in SKILL.md bodies. Skills uploaded to claude.ai can't
 share files, so keep `skills/mtg/` self-contained.
+
+## User data
+
+The collection is the only thing the skill writes that belongs to the user.
+Never store it inside the skill folder (read-only on claude.ai, replaced on
+update) and never send it anywhere except the card names Scryfall needs for
+prices. Tests point `MTG_COLLECTION` at a temp file.
 
 ## Languages
 
