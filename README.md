@@ -203,3 +203,4 @@ Not approved/endorsed by Wizards. Portions of the materials used are property
 of Wizards of the Coast. ©Wizards of the Coast LLC.
 
 This repository's own code is under the BSD 3-Clause License ([LICENSE](LICENSE)).
+Full third-party license texts are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

@@ -17,7 +17,8 @@ skills/mtg/
   scripts/decklist.py # decklist parse/export (Arena, MTGO, Moxfield, Archidekt, CSV, .dek) and
                     # Moxfield/Archidekt links; no DB access, import it from other features
   scripts/deckmath.py # hypergeometric odds, Karsten land/color-source math, mana report (pure)
-  NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it)
+  NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it,
+                    # and keep its MIT text in sync with THIRD_PARTY_LICENSES.md; a test checks)
   references/       # extra docs the model reads on demand
   data/             # gitignored. Local builds (mtg.sqlite, rules.txt); the bundle zip puts
                     # mtg-dataset-<lang>.tar.xz here. Never packaged except via --dataset.

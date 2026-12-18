@@ -127,6 +127,15 @@ class DatasetTests(unittest.TestCase):
         self.assertIn("Copyright © 2018 – Present, Zach Halpern", notice)
         self.assertIn("The above copyright notice and this permission notice shall be included", notice)
 
+    def test_third_party_licenses_match_notice(self):
+        # The repo-level file and the shipped NOTICE.md must carry the same MTGJSON MIT text.
+        def words(text):
+            return " ".join(text.replace(">", " ").split())
+        notice = words((ROOT / "skills" / "mtg" / "NOTICE.md").read_text(encoding="utf-8"))
+        third = (ROOT / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
+        mit = third[third.index("Copyright ©"):third.index("SOFTWARE.\n```") + len("SOFTWARE.")]
+        self.assertIn(words(mit), notice)
+
     def test_unexpected_archive_members_are_ignored(self):
         evil = self.work / "mtg-dataset-en.tar.xz"
         with tarfile.open(evil, "w:xz") as tar:
