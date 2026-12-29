@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.schemastore.org/claude-code-marketplace.json",
   "name": "mtg-skills",
-  "description": "Deck Tutor: Claude Code plugins for Magic: The Gathering.",
+  "description": "Personal Tutor: Claude Code plugins for Magic: The Gathering.",
   "owner": {
     "name": "rmayobre",
     "url": "https://github.com/rmayobre"
@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "mtg",
-      "displayName": "Deck Tutor",
+      "displayName": "Personal Tutor",
       "description": "Offline Magic: The Gathering card lookup, Comprehensive Rules search, and deck checking from MTGJSON data that refreshes weekly, plus optional Scryfall prices and Commander Spellbook combos.",
       "category": "games",
       "tags": ["magic-the-gathering", "mtg", "deckbuilding"],
