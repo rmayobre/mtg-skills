@@ -17,6 +17,7 @@ import tempfile
 import unittest
 import urllib.parse
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "build"))
@@ -226,6 +227,15 @@ class CollectionCliTests(unittest.TestCase):
         self.assertEqual(result["source"], "https://scryfall.com")
         body = json.loads(fake.requests[0].data.decode("utf-8"))
         self.assertEqual(sorted(i["name"] for i in body["identifiers"]), ["Black Lotus", "Relentless Rats"])
+
+    def test_read_only_home_explains(self):
+        blocker = Path(self.tmp.name) / "a-file"  # a file where the folder should be
+        blocker.write_text("", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"MTG_COLLECTION": str(blocker / "collection.json")}):
+            with self.assertRaises(coll.CollectionError) as caught:
+                coll.save(coll.empty())
+        self.assertIn("Could not save the collection", str(caught.exception))
+        self.assertIn("MTG_COLLECTION", str(caught.exception))
 
     def test_missing_without_network_still_lists_cards(self):
         self.import_manabox()

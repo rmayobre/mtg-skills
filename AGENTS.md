@@ -55,6 +55,7 @@ tests/
   test_fingerprint.py                 # data fingerprint and change detection
   test_dataset.py                     # dataset archives, bundled data, downloads with faked HTTP
   test_decklist.py                    # deck import/export, deck math, deck links with faked HTTP
+  test_portability.py                 # Agent Skills spec limits, running outside the skill folder
   test_collection.py                  # collection import/missing/commanders, budget swaps (faked HTTP)
 .github/workflows/
   ci.yml            # unit tests on every PR/push
@@ -67,7 +68,7 @@ tests/
   Comprehensive Rules TXT are gitignored. The database and `rules.txt` are
   built only in `release.yml` and shipped only as release assets.
 - **Standard library only** in `skills/*/scripts/` and `build/`. Skill scripts
-  run in Claude's code sandbox, which may have no network and no pip. Keep
+  run in agents' sandboxes, which may have no network and no pip. Keep
   them compatible with Python 3.9 (CI checks this).
 - **Offline first.** The point of bundling data is avoiding per-IP API rate
   limits (Scryfall etc.), so the offline commands never touch the network.
@@ -110,6 +111,21 @@ To add another skill that shares the card data, put it in the plugin zip under
 `python3 "${CLAUDE_PLUGIN_ROOT}/skills/mtg/scripts/mtg.py"`; Claude Code fills in
 `${CLAUDE_PLUGIN_ROOT}` in SKILL.md bodies. Skills uploaded to claude.ai can't
 share files, so keep `skills/mtg/` self-contained.
+
+## Other agents
+
+The skill follows the open [Agent Skills](https://agentskills.io/specification)
+format and is used from Codex, Gemini CLI, Cursor, Copilot and others, not only
+Claude. Keep it that way:
+
+- Write `SKILL.md`, references and CLI messages for "you" or "the agent". Name a
+  product only for a step that differs there. Frontmatter uses only spec fields
+  (`description` up to 1024 characters, `compatibility` up to 500; a test checks).
+- Don't rely on one agent's tools, variables (`${CLAUDE_...}`) or paths in
+  `skills/mtg/`. The working directory is the user's project, not the skill.
+- Expect sandboxes. Codex blocks the network and writes outside the project and
+  temp folder. Anything that writes must fail with a clear message, and reading
+  data saved by an earlier run must still work (`dataset.search_dirs`).
 
 ## Decklists
 

@@ -33,8 +33,8 @@ EDHREC_SITE = "https://edhrec.com"
 
 NETWORK_HELP = (
     "This sandbox could not reach json.edhrec.com. Commander recommendations need "
-    "network access: in Claude, turn on network access for code execution (Settings > "
-    "Capabilities) and allow json.edhrec.com. Until then, use the offline `search` "
+    "network access. " + online.ALLOW_NETWORK +
+    " If hosts are limited, allow json.edhrec.com. Until then, use the offline `search` "
     "command (--identity '<=XYZ' --format commander --order edhrec) and say that "
     "EDHREC data was not available."
 )
@@ -119,7 +119,7 @@ def _percent(part, whole):
 
 
 def _slim_cardview(cv: dict) -> dict:
-    """Keep what Claude needs from one EDHREC card entry."""
+    """Keep what the agent needs from one EDHREC card entry."""
     synergy = cv.get("synergy")
     try:
         synergy = round(100.0 * float(synergy), 1) if synergy is not None else None

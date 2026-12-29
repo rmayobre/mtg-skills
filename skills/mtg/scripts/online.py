@@ -23,12 +23,16 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dataset import ALLOW_NETWORK, home_cache  # noqa: E402
 
 SCRYFALL_API = "https://api.scryfall.com"
 SPELLBOOK_API = "https://backend.commanderspellbook.com"
@@ -48,7 +52,7 @@ def source_line(site: str, page: str | None = None) -> str:
 # Scryfall asks every client to send a User-Agent and an Accept header.
 # A generic client name is used on purpose: no user details leave the sandbox.
 HEADERS = {
-    "User-Agent": "mtg-skill/1.0 (Claude agent skill)",
+    "User-Agent": "mtg-skill/1.0 (agent skill)",
     "Accept": "application/json;q=0.9,*/*;q=0.8",
 }
 
@@ -59,10 +63,10 @@ MIN_INTERVAL_SECONDS = 0.5
 DEFAULT_TTL_SECONDS = 24 * 3600  # Scryfall prices update once a day
 
 NETWORK_HELP = (
-    "This sandbox could not reach {host}. Online lookups need network access: "
-    "in Claude, turn on network access for code execution (Settings > Capabilities) "
-    "and allow api.scryfall.com and backend.commanderspellbook.com (api2.moxfield.com "
-    "or archidekt.com for deck links). Until then, "
+    "This sandbox could not reach {host}. Online lookups need network access. "
+    + ALLOW_NETWORK +
+    " If hosts are limited, allow api.scryfall.com and backend.commanderspellbook.com "
+    "(api2.moxfield.com or archidekt.com for deck links). Until then, "
     "use the offline commands (card, search, deck) and say that live data "
     "(prices, Scryfall tags, combos) was not available."
 )
@@ -75,8 +79,13 @@ class OnlineError(Exception):
 # ------------------------------------------------------------------------ cache
 
 def cache_dir() -> Path:
-    base = os.environ.get("MTG_CACHE_DIR") or str(Path(tempfile.gettempdir()) / "mtg-skill")
-    return Path(base) / "http"
+    base = os.environ.get("MTG_CACHE_DIR")
+    if base:
+        return Path(base) / "http"
+    try:
+        return Path(tempfile.gettempdir()) / "mtg-skill" / "http"
+    except OSError:  # no writable temp folder (read-only sandbox); writes here are best effort
+        return home_cache() / "http"
 
 
 def ttl_seconds() -> int:
@@ -197,7 +206,7 @@ SCRYFALL_ORDERS = ("edhrec", "name", "cmc", "usd", "eur", "tix", "released", "ra
 
 
 def _slim_card(c: dict) -> dict:
-    """Keep the fields Claude needs from a Scryfall card object."""
+    """Keep the fields the agent needs from a Scryfall card object."""
     faces = c.get("card_faces") or []
     images = c.get("image_uris") or (faces[0].get("image_uris") if faces and faces[0].get("image_uris") else {}) or {}
     text = c.get("oracle_text")
@@ -298,7 +307,7 @@ def usd(card: dict):
 # ---------------------------------------------------------- commander spellbook
 
 def _slim_variant(v: dict) -> dict:
-    """Keep the fields Claude needs from a Commander Spellbook variant."""
+    """Keep the fields the agent needs from a Commander Spellbook variant."""
     return {
         "id": v.get("id"),
         "cards": [u.get("card", {}).get("name") for u in v.get("uses") or []],

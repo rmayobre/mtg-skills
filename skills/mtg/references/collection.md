@@ -6,7 +6,8 @@
 `$MTG_COLLECTION` if set, else `~/.mtg-skill/collection.json`. `collection`
 (no action) prints the path. On claude.ai each conversation's sandbox is new,
 so the file may be gone in a later chat: ask the user to upload the export
-again. Never copy the collection into the skill folder.
+again. In a sandboxed agent such as Codex, saving there needs the user's
+approval (or `MTG_COLLECTION` set to a writable file). Never copy the collection into the skill folder.
 
 Imports **add** to what is stored (importing the same file twice doubles the
 counts). Use `--replace` when the user uploads a fresh full export.

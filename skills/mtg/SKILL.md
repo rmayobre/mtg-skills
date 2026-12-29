@@ -1,6 +1,8 @@
 ---
 name: mtg
 description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), help build or check decks, import and export decklists (Arena, MTGO, Moxfield, Archidekt), do deck math (draw odds, land counts, colored sources), track the user's card collection (import ManaBox/Deckbox/Moxfield CSVs; what can I build, what am I missing), using offline data, plus optional online lookups for card prices and images, budget swaps, Scryfall function tags (otag:ramp), Commander Spellbook combos, EDHREC Commander recommendations, and 17Lands draft/sealed ratings. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, budget decks, their collection, decklists, mana bases, deckbuilding, what to play with a commander, or drafting/sealed.
+license: BSD-3-Clause for the code; NOTICE.md has the card data licenses
+compatibility: Needs Python 3.9+ (standard library only) and an agent that can run commands. Works offline when the skill includes its data; otherwise the first run downloads it from GitHub. Prices, combos, recommendations and draft ratings need network access.
 ---
 
 # Personal Tutor: Magic: The Gathering card data
@@ -10,7 +12,23 @@ plus the Comprehensive Rules, through a CLI at `scripts/mtg.py`. Local queries
 have no rate limits, so prefer them over web searches or card APIs for card
 facts. Use only the Python standard library to run it.
 
-All paths below are relative to this skill's folder.
+## Running the script
+
+- Paths below are relative to the folder that holds this `SKILL.md`, which is
+  usually not your working directory. Run the script by its full path (e.g.
+  `python3 /path/to/mtg/scripts/mtg.py card "Sol Ring"`) and stay in the
+  user's directory, so their deck and collection files resolve. On Windows use
+  `python` or `py` if `python3` is missing.
+- The script writes only outside the skill: card data in `~/.cache/mtg-skill/`
+  (or the temp folder) and the collection in `~/.mtg-skill/`. Don't write
+  files into the skill folder.
+- If you run commands in a sandbox that blocks network access or writing to
+  the home folder (Codex does by default), card and rules lookups still work
+  once data is present. When a command fails because of the sandbox, ask for
+  approval to run that same command outside it, if you have a way to ask.
+  Good cases: the first data download, `data update`, online lookups, and
+  `collection import`.
+- If you can't run commands at all, say that you can't look cards up here.
 
 ## Card data
 
@@ -32,8 +50,9 @@ of the Coast (rules); `NOTICE.md` has the full credits.
 or the data looks out of date). Don't download the data any other way.
 
 If a command fails with `No card data found`, there is no local data and no
-network. Do not retry. Tell the user that card lookups need either network
-access for code execution (allowing `github.com`,
+network. Don't retry, except once with approval as described above. Tell the
+user that card lookups need either network access for the commands you run
+(allowing `github.com`,
 `objects.githubusercontent.com` and `release-assets.githubusercontent.com`) or
 the skill zip that includes data, `mtg-skill-bundle-en.zip` from
 https://github.com/rmayobre/mtg-skills/releases. Then answer from general
@@ -270,9 +289,10 @@ python3 scripts/mtg.py combos --query 'result:"Infinite mana" coloridentity<=g'
   command; it is authoritative for legality as of the card data's date.
 - Prices are Scryfall's daily market prices in USD/EUR/MTGO tix. Say they are
   approximate and from today.
-- If a command exits with "online lookup failed", the sandbox has no network.
-  Do not retry. Tell the user live data was unavailable and that they can turn
-  on network access for code execution and allow `api.scryfall.com` and
+- If a command exits with "online lookup failed", your commands have no network.
+  Don't retry, except once with approval (see Running the script). Otherwise
+  tell the user live data was unavailable and that they can turn on network
+  access for your commands and allow `api.scryfall.com` and
   `backend.commanderspellbook.com` (and `api2.moxfield.com` or `archidekt.com`
   for deck links; or ask the user to paste the list), then answer from the
   offline data.
@@ -330,8 +350,8 @@ python3 scripts/mtg.py limited pool FDN pool.txt               # sealed: best co
   a set the data is thin, so say so. See `references/limited.md` for the
   metrics.
 - On "online lookup failed", say 17Lands/EDHREC data was unavailable and
-  that the user can allow `www.17lands.com` / `json.edhrec.com` for code
-  execution; then judge cards from their Oracle text.
+  that the user can allow network access to `www.17lands.com` /
+  `json.edhrec.com`; then judge cards from their Oracle text.
 
 ## What the data does not have
 

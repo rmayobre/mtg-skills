@@ -35,8 +35,12 @@ import io
 import json
 import os
 import re
+import sys
 from collections import Counter
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dataset import ALLOW_WRITE  # noqa: E402
 
 VERSION = 1
 
@@ -95,19 +99,32 @@ def load() -> dict:
 
 def save(data: dict) -> Path:
     p = path()
-    p.parent.mkdir(parents=True, exist_ok=True)
     data["updated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     tmp = p.with_suffix(".partial")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=1, ensure_ascii=False, sort_keys=True)
-    os.replace(tmp, p)  # never leave a half-written file behind
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1, ensure_ascii=False, sort_keys=True)
+        os.replace(tmp, p)  # never leave a half-written file behind
+    except OSError as e:
+        raise _write_error(p, e)
     return p
+
+
+def _write_error(p: Path, err: OSError) -> CollectionError:
+    return CollectionError(
+        f"Could not save the collection at {p} ({err}). Nothing was changed. {ALLOW_WRITE}, or "
+        "set MTG_COLLECTION to a file it can write to (and use the same value every time)."
+    )
 
 
 def clear() -> bool:
     p = path()
     if p.exists():
-        p.unlink()
+        try:
+            p.unlink()
+        except OSError as e:
+            raise _write_error(p, e)
         return True
     return False
 
