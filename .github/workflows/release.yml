@@ -312,7 +312,7 @@ jobs:
           [ "$MODE" = "data" ] && kind="Data refresh (same skill code as the previous release, newer card data)"
           notes="$kind.
 
-          Claude skill for Magic: The Gathering: card data from MTGJSON and the Comprehensive Rules.
+          Deck Tutor, a Claude skill for Magic: The Gathering: card data from MTGJSON and the Comprehensive Rules.
 
           Which file do I want?
           - **claude.ai**: upload \`mtg-skill-bundle-en.zip\` under Customize > Skills. It works without network access and, when network access is on, downloads newer card data by itself.

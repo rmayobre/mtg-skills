@@ -3,9 +3,9 @@ name: mtg
 description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), help build or check decks, import and export decklists (Arena, MTGO, Moxfield, Archidekt), do deck math (draw odds, land counts, colored sources), track the user's card collection (import ManaBox/Deckbox/Moxfield CSVs; what can I build, what am I missing), using offline data, plus optional online lookups for card prices and images, budget swaps, Scryfall function tags (otag:ramp), Commander Spellbook combos, EDHREC Commander recommendations, and 17Lands draft/sealed ratings. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, budget decks, their collection, decklists, mana bases, deckbuilding, what to play with a commander, or drafting/sealed.
 ---
 
-# Magic: The Gathering card data
+# Deck Tutor: Magic: The Gathering card data
 
-This skill queries a local SQLite database built from [MTGJSON](https://mtgjson.com)
+This skill, `mtg`, is part of the Deck Tutor project. It queries a local SQLite database built from [MTGJSON](https://mtgjson.com)
 plus the Comprehensive Rules, through a CLI at `scripts/mtg.py`. Local queries
 have no rate limits, so prefer them over web searches or card APIs for card
 facts. Use only the Python standard library to run it.

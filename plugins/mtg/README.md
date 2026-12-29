@@ -1,6 +1,6 @@
-# mtg plugin for Claude Code
+# Deck Tutor for Claude Code
 
-Magic: The Gathering for Claude Code. The `mtg` skill looks up cards (Oracle
+Deck Tutor is a Magic: The Gathering plugin for Claude Code. Its `mtg` skill looks up cards (Oracle
 text, mana costs, types, format legality, rulings, printings, and sets) from an
 offline database built from [MTGJSON](https://mtgjson.com), answers rules
 questions from the included Comprehensive Rules, and checks decklists against a

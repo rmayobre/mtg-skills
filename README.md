@@ -1,6 +1,9 @@
-# mtg-skills
+# Deck Tutor
 
-Claude Agent Skills for Magic: The Gathering.
+A Magic: The Gathering skill for Claude: card lookup, rules answers, and deckbuilding help.
+
+Deck Tutor is the project's name. The repository is still `mtg-skills`, and the skill and
+plugin are still called `mtg`, so existing installs and download links keep working.
 
 ## `mtg` skill
 
