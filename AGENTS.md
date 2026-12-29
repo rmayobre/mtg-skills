@@ -56,6 +56,7 @@ tests/
   test_dataset.py                     # dataset archives, bundled data, downloads with faked HTTP
   test_decklist.py                    # deck import/export, deck math, deck links with faked HTTP
   test_collection.py                  # collection import/missing/commanders, budget swaps (faked HTTP)
+docs/images/        # README artwork; not part of any release zip, keep files small
 .github/workflows/
   ci.yml            # unit tests on every PR/push
   release.yml       # builds datasets, skill, bundles, plugin; releases (see Releasing)

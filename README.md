@@ -1,3 +1,8 @@
+<p align="center">
+  <img src="docs/images/personal-tutor.webp" width="300"
+       alt="Personal Tutor: a robed scholar in a library looks at a phone, with Magic cards, a scroll and a magnifying glass floating out of it. The banner reads Card &amp; Rule Search.">
+</p>
+
 # Personal Tutor
 
 Personal Tutor is a free Magic: The Gathering skill for [Claude](https://claude.ai). Once it is
