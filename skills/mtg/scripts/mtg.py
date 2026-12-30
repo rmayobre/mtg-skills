@@ -15,6 +15,8 @@ Commands:
   mana FILE            Deck math: land count, colored sources, curve (Karsten method)
   odds                 Draw odds: chance to see N copies by a given turn
   goldfish FILE        Simulate solo games: mulligans, mana, commander turn, clock (see goldfish.py)
+  simulate DECK DECK   Full AI-vs-AI games between decks, win rates (needs Forge, see forge.py)
+  forge [status|setup] The Forge rules engine that simulate uses: check or download it
   sql QUERY            Run a read-only SQL query (see references/schema.md)
   info                 Database build info (MTGJSON version, languages)
   data [status|update] Which card data is in use; download the newest now
@@ -63,6 +65,7 @@ import collection as coll  # noqa: E402  (sibling module: the user's card collec
 import dataset  # noqa: E402  (sibling module: finds, unpacks, and updates card data)
 import decklist  # noqa: E402  (sibling module: decklist parsing, export, Moxfield/Archidekt links)
 import deckmath  # noqa: E402  (sibling module: draw odds, land and color-source math)
+import forge  # noqa: E402  (sibling module: full AI games with the Forge engine)
 import edhrec  # noqa: E402  (sibling module: EDHREC commander recommendations, online)
 import goldfish  # noqa: E402  (sibling module: solo-play simulation)
 import limited  # noqa: E402  (sibling module: 17Lands draft/sealed helper, online)
@@ -1693,6 +1696,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("glossary", parents=[common], help="Comprehensive Rules glossary term")
     p.add_argument("term", nargs="+")
     p.set_defaults(func=cmd_glossary, needs_db=False)
+
+    # Full game simulation (simulate, forge) lives in its own module.
+    forge.register(sub, common, sys.modules[__name__])
 
     # Rules interaction walkthroughs live in their own module.
     interactions.register(sub, common, sys.modules[__name__])

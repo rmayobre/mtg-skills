@@ -15,6 +15,7 @@ up the real cards and rules instead of answering from memory. It can:
 - build, check, convert and goldfish decks
 - track the cards you own
 - help you draft
+- play full games between your decks (needs an extra download)
 
 There are no commands to learn. The card data and the Comprehensive Rules come with the skill or
 download on first use, so most of it works offline.
@@ -183,6 +184,23 @@ Goldfishing plays your deck alone over thousands of simulated games. It handles 
 simple card draw and attacks, and skips most other card text, so it's best for mana problems and for
 comparing two versions of a deck. It doesn't play against an opponent.
 
+### Play decks against each other
+
+- *"Play my deck against this one 20 times. Who wins?"*
+- *"Does my Commander deck do better with these five swaps?"*
+
+Claude plays full AI-against-AI games with [Forge](https://github.com/Card-Forge/forge), a free
+open-source Magic rules engine, and tells you the win rates and how games ended. Forge is not
+included because of its size:
+
+- It needs [Java 17 or newer](https://adoptium.net) and a one-time 300 MB download (about 220 MB on
+  disk). Say *"set up Forge"* and Claude downloads it. If you already have Forge, set `FORGE_HOME` to its folder.
+- It is meant for agents on your own computer, such as Claude Code or Codex. The Claude app runs skills in a
+  temporary sandbox that may lack Java and would need the download again each time, so don't count on it there.
+- Two-player 60- and 40-card decks and Commander tables work. Brawl, Oathbreaker and Duel Commander don't.
+- Forge's AI plays simple, aggressive decks best and combo or control decks poorly. Treat the results as a
+  rough comparison.
+
 ### Use the cards you own
 
 Attach a collection export from ManaBox, Deckbox, Moxfield or Archidekt, any CSV with a card name
@@ -243,6 +261,7 @@ say *"update the card data"*. In the Claude app without network access, download
 |---------|----------|
 | Claude answers from memory | Check that the `mtg` skill and code execution are both on, start a new chat, and say "use the mtg skill". |
 | "No card data found" | The skill has no data and no network. Use `mtg-skill-bundle-en.zip`, which includes the data, or allow the GitHub domains above. |
+| Forge or Java is missing | Full games need both. See [Play decks against each other](#play-decks-against-each-other). |
 | "Online lookup failed" | Allow the domain for that feature in the table above. |
 | A new card or ban is missing | Say "update the card data". Very recent changes may not be published yet. |
 | The data "needs a newer version of this skill" | [Update the skill](#updating). It keeps working with the data it has. |
@@ -375,6 +394,9 @@ This project stands on the work of others. Thank you to:
 - **[17Lands](https://www.17lands.com)** and the players who share their game
   data, for draft and sealed card ratings, published under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project is not affiliated with 17Lands.
+- **[Forge](https://github.com/Card-Forge/forge)** and its contributors, for the rules engine and AI
+  behind full game simulation. Forge is licensed under GPL-3.0, is downloaded separately and
+  is not part of this project. This project is not affiliated with Forge.
 - **Wizards of the Coast**, for the [Comprehensive Rules](https://magic.wizards.com/en/rules).
 
 Magic: The Gathering, its card names, text, mana symbols, and rules are
