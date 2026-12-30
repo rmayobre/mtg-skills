@@ -12,7 +12,7 @@ up the real cards and rules instead of answering from memory. It can:
 
 - look up cards, legality and rulings
 - answer rules questions, with rule numbers
-- build, check and convert decks
+- build, check, convert and goldfish decks
 - track the cards you own
 - help you draft
 
@@ -171,11 +171,17 @@ Paste a decklist or attach a file from Arena, MTGO, Moxfield or Archidekt, or a 
 - *"Is this deck legal in Modern?"* checks bans, copy limits, deck size and color identity.
 - *"Do I have enough lands and blue sources?"* uses Frank Karsten's method.
 - *"What are the odds of having a one-drop in my opening hand?"*
+- *"Goldfish this deck. How often do I get stuck on lands, and when does my commander come down?"*
+- *"I cut two lands for two mana rocks. Is the new list better?"*
 - *"Convert this list for Arena."*
 - *"Check this deck: `https://moxfield.com/decks/...`"* 🌐 (public Moxfield and Archidekt links)
 - *"What combos are in this deck, or one card away?"* 🌐
 - *"What do most people play with Atraxa, and what is my list missing?"* 🌐
 - *"Find cheaper replacements for the cards over $5."* 🌐
+
+Goldfishing plays your deck alone over thousands of simulated games. It handles lands, mana, ramp,
+simple card draw and attacks, and skips most other card text, so it's best for mana problems and for
+comparing two versions of a deck. It doesn't play against an opponent.
 
 ### Use the cards you own
 

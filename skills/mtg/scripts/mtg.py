@@ -14,6 +14,7 @@ Commands:
   export FILE          Convert a decklist for Arena, MTGO, Moxfield, Archidekt (or JSON)
   mana FILE            Deck math: land count, colored sources, curve (Karsten method)
   odds                 Draw odds: chance to see N copies by a given turn
+  goldfish FILE        Simulate solo games: mulligans, mana, commander turn, clock (see goldfish.py)
   sql QUERY            Run a read-only SQL query (see references/schema.md)
   info                 Database build info (MTGJSON version, languages)
   data [status|update] Which card data is in use; download the newest now
@@ -63,6 +64,7 @@ import dataset  # noqa: E402  (sibling module: finds, unpacks, and updates card 
 import decklist  # noqa: E402  (sibling module: decklist parsing, export, Moxfield/Archidekt links)
 import deckmath  # noqa: E402  (sibling module: draw odds, land and color-source math)
 import edhrec  # noqa: E402  (sibling module: EDHREC commander recommendations, online)
+import goldfish  # noqa: E402  (sibling module: solo-play simulation)
 import limited  # noqa: E402  (sibling module: 17Lands draft/sealed helper, online)
 import online  # noqa: E402  (sibling module, stdlib only)
 import rules as cr  # noqa: E402  (sibling module: Comprehensive Rules parser)
@@ -1694,6 +1696,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     # Rules interaction walkthroughs live in their own module.
     interactions.register(sub, common, sys.modules[__name__])
+    # So does the solo-play simulator.
+    goldfish.register(sub, common, sys.modules[__name__])
     return ap
 
 

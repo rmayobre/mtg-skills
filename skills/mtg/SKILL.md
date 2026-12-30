@@ -1,6 +1,6 @@
 ---
 name: mtg
-description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), help build or check decks, import and export decklists (Arena, MTGO, Moxfield, Archidekt), do deck math (draw odds, land counts, colored sources), track the user's card collection (import ManaBox/Deckbox/Moxfield CSVs; what can I build, what am I missing), using offline data, plus optional online lookups for card prices and images, budget swaps, Scryfall function tags (otag:ramp), Commander Spellbook combos, EDHREC Commander recommendations, and 17Lands draft/sealed ratings. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, budget decks, their collection, decklists, mana bases, deckbuilding, what to play with a commander, or drafting/sealed.
+description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), help build or check decks, import and export decklists (Arena, MTGO, Moxfield, Archidekt), do deck math (draw odds, land counts, colored sources), goldfish decks (simulate solo games), track the user's card collection (import ManaBox/Deckbox/Moxfield CSVs; what can I build, what am I missing), using offline data, plus optional online lookups for card prices and images, budget swaps, Scryfall function tags (otag:ramp), Commander Spellbook combos, EDHREC Commander recommendations, and 17Lands draft/sealed ratings. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, budget decks, their collection, decklists, mana bases, deckbuilding, what to play with a commander, or drafting/sealed.
 license: BSD-3-Clause for the code; NOTICE.md has the card data licenses
 compatibility: Needs Python 3.9+ (standard library only) and an agent that can run commands. Works offline when the skill includes its data; otherwise the first run downloads it from GitHub. Prices, combos, recommendations and draft ratings need network access.
 ---
@@ -87,6 +87,7 @@ python3 scripts/mtg.py sets --query horizons
 python3 scripts/mtg.py deck decklist.txt --format modern     # counts, curve, legality problems
 python3 scripts/mtg.py mana decklist.txt --format modern     # land count, colored sources, curve
 python3 scripts/mtg.py odds --deck-size 60 --copies 4 --turns 3  # draw odds by turn
+python3 scripts/mtg.py goldfish decklist.txt --format modern # simulate solo games: mana, curve, clock
 python3 scripts/mtg.py export decklist.txt --to arena        # convert for Arena/MTGO/Moxfield/Archidekt
 python3 scripts/mtg.py sql "SELECT name, edhrec_rank FROM cards WHERE text LIKE '%proliferate%' ORDER BY edhrec_rank LIMIT 10"
 ```
@@ -110,7 +111,7 @@ Un-set (silver border / acorn) cards are hidden unless `--include-funny`.
 
 ### Decklists
 
-`deck`, `mana`, `export` and `odds --deck` read Arena, MTGO (.txt or .dek),
+`deck`, `mana`, `goldfish`, `export` and `odds --deck` read Arena, MTGO (.txt or .dek),
 Moxfield, Archidekt and CSV lists (`4 Lightning Bolt`, `4x Lightning Bolt`,
 `1 Sol Ring (C21) 263 *F*`, `1x Sol Ring (c21) 263 [Ramp]`). Use `Commander`,
 `Companion`, `Deck`, `Sideboard` and `Maybeboard` headers, or pass
@@ -152,6 +153,34 @@ python3 scripts/mtg.py odds --deck-size 40 --copies 17 --at-least 3 --turns 4   
 - Say the numbers are probabilities without mulligans, and for Commander that
   the source counts are a bit conservative. For the method, read
   `references/decks.md`.
+
+### Goldfishing (solo simulation)
+
+When the user wants to test, playtest or goldfish a deck, or asks how often it
+stumbles, when the commander comes down, or whether a change helps, simulate
+it. It plays thousands of games against nobody in a few seconds, offline.
+
+```bash
+python3 scripts/mtg.py goldfish deck.txt --format commander               # full report
+python3 scripts/mtg.py goldfish deck.txt --format modern --card "Murktide Regent" --draw
+python3 scripts/mtg.py goldfish old.txt --compare new.txt --format commander  # did the change help?
+python3 scripts/mtg.py goldfish deck.txt --format commander --show 1      # one game, turn by turn
+```
+
+1. Run it, then read the "Held" and "Simplified" lists: the simulator reads
+   mana, ramp, fixed card draw, burn, tokens and attacks from Oracle text and
+   ignores most other text. `--explain` shows how every card was read.
+2. If an important card was misread (an engine, a cost reducer), check its
+   text with `card` and rerun with a correction, e.g.
+   `--treat "Rhystic Study=drawturn:1"`. Tell the user what you assumed.
+3. To test a change, write both lists and use `--compare`. Don't present
+   differences marked "within noise" as real.
+4. Lead with two or three findings and what to change, not the whole table.
+   Say that it is a solo simulation: mana and commander timing are its strong
+   side, and the clock ignores blockers and removal. It can't say how a deck
+   does against another deck.
+
+How it plays, its limits, and every `--treat` setting: `references/goldfish.md`.
 
 ## Rules questions
 
@@ -211,6 +240,7 @@ bundled.
 4. Write the list to a file and run `deck FILE --format FORMAT` and
    `mana FILE --format FORMAT` before presenting it. Fix every legality
    problem, and fix the land count or color sources if `mana` flags them.
+   `goldfish FILE --format FORMAT` shows whether the finished list runs smoothly.
 5. Offer the list in the user's app format with `export --to ...`.
 6. For Commander, if the network works, run `edhrec COMMANDER` early to see
    what real decks play (step 2), and `combos --deck FILE` at the end to

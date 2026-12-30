@@ -27,6 +27,8 @@ skills/mtg/
   scripts/decklist.py # decklist parse/export (Arena, MTGO, Moxfield, Archidekt, CSV, .dek) and
                     # Moxfield/Archidekt links; no DB access, import it from other features
   scripts/deckmath.py # hypergeometric odds, Karsten land/color-source math, mana report (pure)
+  scripts/goldfish.py # `goldfish` command: solo-play simulation, report, deck comparison (no DB access
+                    # except through mtg.py's helpers); scripts/goldfish_cards.py reads Oracle text into its card model
   NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it,
                     # and keep its MIT text in sync with THIRD_PARTY_LICENSES.md; a test checks)
   references/       # extra docs the model reads on demand
@@ -55,6 +57,7 @@ tests/
   test_fingerprint.py                 # data fingerprint and change detection
   test_dataset.py                     # dataset archives, bundled data, downloads with faked HTTP
   test_decklist.py                    # deck import/export, deck math, deck links with faked HTTP
+  test_goldfish.py                    # card reading, mana payment, simulated games, goldfish command
   test_portability.py                 # Agent Skills spec limits, running outside the skill folder
   test_collection.py                  # collection import/missing/commanders, budget swaps (faked HTTP)
 docs/images/        # README artwork; not part of any release zip, keep files small
@@ -136,6 +139,13 @@ names against the database. New deck features (collections, budget swaps,
 recommendations) should build on it and on `decklist.Deck` (sections
 `commander`, `companion`, `main`, `side`, `maybe`) rather than parse text
 again. Keep `decklist.py` and `deckmath.py` free of database access.
+
+## Goldfish simulator
+
+`goldfish_cards.read_card` pattern-matches Oracle text; `goldfish.Game` plays it.
+Text it doesn't understand must do nothing and be reported in `notes`, never
+guessed silently. After changing a pattern, read every card in the real
+database (not just the fixture) and look at the outliers.
 
 ## User data
 
