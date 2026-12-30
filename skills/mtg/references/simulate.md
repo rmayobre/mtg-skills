@@ -31,7 +31,7 @@ the plays.
 | `--game-timeout S` | Give up on one game after S seconds (default 120, Commander 300). Such games are listed but not counted. |
 | `--logs DIR` | One play-by-play text file per game. |
 | `--ai PROFILE` | How all AIs play: `Default`, `Cautious`, `Reckless`, ... |
-| `--monte-carlo` | An AI that tries its plays out first; several times slower. |
+| `--monte-carlo` | An AI that tries its plays out first; games take longer. |
 | `--seed N`, `--jobs N` | The same seed, jobs and decks repeat a run (unless games time out); `--jobs` sets how many run at once. |
 | `--allow-missing` | Leave out cards Forge doesn't have. Without it the run stops and names them. |
 

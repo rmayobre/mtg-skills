@@ -173,7 +173,7 @@ python3 scripts/mtg.py simulate a.txt b.txt c.txt d.txt --format commander --gam
 - Every deck needs an opponent. If the user gives only one, ask what they play
   against, or build a typical opposing list and say that you did.
 - Loading takes about 15 seconds; then 60-card games take a few seconds and
-  four-player Commander games around a minute. It stops at `--max-minutes`
+  four-player Commander games one to two minutes. It stops at `--max-minutes`
   (default 8) and reports the finished games, so give your command a longer
   timeout than that, or lower it.
 - Report the 95% range, not only the win rate: 10 games can't separate close
