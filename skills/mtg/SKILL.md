@@ -1,8 +1,8 @@
 ---
 name: mtg
-description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), help build or check decks, import and export decklists (Arena, MTGO, Moxfield, Archidekt), do deck math (draw odds, land counts, colored sources), track the user's card collection (import ManaBox/Deckbox/Moxfield CSVs; what can I build, what am I missing), using offline data, plus optional online lookups for card prices and images, budget swaps, Scryfall function tags (otag:ramp), Commander Spellbook combos, EDHREC Commander recommendations, and 17Lands draft/sealed ratings. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, budget decks, their collection, decklists, mana bases, deckbuilding, what to play with a commander, or drafting/sealed.
+description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander and other variants), help build or check decks, import and export decklists (Arena, MTGO, Moxfield, Archidekt), do deck math (draw odds, land counts, colored sources), simulate full games between decks (Forge engine), track the user's card collection (import CSVs; what can I build, what am I missing), using offline data, plus optional online lookups for card prices and images, budget swaps, Scryfall function tags (otag:ramp), Commander Spellbook combos, EDHREC Commander recommendations, and 17Lands draft/sealed ratings. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, budget decks, their collection, decklists, mana bases, deckbuilding, what to play with a commander, deck matchups, or drafting/sealed.
 license: BSD-3-Clause for the code; NOTICE.md has the card data licenses
-compatibility: Needs Python 3.9+ (standard library only) and an agent that can run commands. Works offline when the skill includes its data; otherwise the first run downloads it from GitHub. Prices, combos, recommendations and draft ratings need network access.
+compatibility: Needs Python 3.9+ (standard library only) and an agent that can run commands. Works offline when the skill includes its data; otherwise the first run downloads it from GitHub. Prices, combos, recommendations and draft ratings need network access. Full game simulation also needs Java 17+ and a 300 MB download.
 ---
 
 # Personal Tutor: Magic: The Gathering card data
@@ -152,6 +152,35 @@ python3 scripts/mtg.py odds --deck-size 40 --copies 17 --at-least 3 --turns 4   
 - Say the numbers are probabilities without mulligans, and for Commander that
   the source counts are a bit conservative. For the method, read
   `references/decks.md`.
+
+## Full game simulation (needs Forge and Java)
+
+`simulate` plays whole AI-against-AI games between decks with
+[Forge](https://github.com/Card-Forge/forge), an open-source rules engine, and
+reports win rates. Use it for "which deck wins?" or "did this change help?".
+
+```bash
+python3 scripts/mtg.py forge                                  # are Forge and Java 17+ ready?
+python3 scripts/mtg.py forge setup                            # download Forge (about 300 MB, once)
+python3 scripts/mtg.py simulate mine.txt theirs.txt --games 20
+python3 scripts/mtg.py simulate a.txt b.txt c.txt d.txt --format commander --games 5 --logs logs/
+```
+
+- Run `forge` first. If Forge is missing, ask the user before `forge setup`,
+  since it is a big download. If Java is missing, tell them; don't install it
+  yourself. If either can't be had here, say that full games need an agent
+  running on their own computer, and offer `mana`, `odds` and matchup advice from the card texts.
+- Every deck needs an opponent. If the user gives only one, ask what they play
+  against, or build a typical opposing list and say that you did.
+- Loading takes about 15 seconds; then 60-card games take a few seconds and
+  four-player Commander games around a minute. It stops at `--max-minutes`
+  (default 8) and reports the finished games, so give your command a longer
+  timeout than that, or lower it.
+- Report the 95% range, not only the win rate: 10 games can't separate close
+  decks. Say that both sides were played by Forge's AI, which is weak with
+  combo and control decks. Link the `Source:` page.
+- For the details, options and how to compare two versions of a deck, read
+  `references/simulate.md`.
 
 ## Rules questions
 

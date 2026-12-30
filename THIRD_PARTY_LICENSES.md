@@ -37,6 +37,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Forge (not included in any download)
+
+- Project: https://github.com/Card-Forge/forge
+- Used for: the optional `simulate` command, which runs Forge as a separate program.
+- License: GNU General Public License v3.0
+  ([text](https://github.com/Card-Forge/forge/blob/master/LICENSE)). No Forge code or data is in
+  this repository or its releases; `forge setup` downloads Forge's own release to the user's computer.
+
 ## Wizards of the Coast: Comprehensive Rules and card text
 
 - Source: https://magic.wizards.com/en/rules

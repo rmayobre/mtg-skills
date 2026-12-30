@@ -71,6 +71,15 @@ Every `limited` answer prints this credit. Requests are cached for a day and
 spaced out. This project is not affiliated with or endorsed by 17Lands; please
 support them at 17lands.com.
 
+## Forge (full game simulation)
+
+The optional `simulate` command plays games with [Forge](https://github.com/Card-Forge/forge),
+an open-source Magic rules engine by the Forge team and contributors, licensed under the
+[GNU General Public License v3.0](https://github.com/Card-Forge/forge/blob/master/LICENSE).
+Forge is not part of this skill. `forge setup` downloads the Forge project's own
+release to the user's computer, leaves out the adventure mode and music, and runs
+it unmodified as a separate program. This project is not affiliated with Forge.
+
 ## Wizards of the Coast (Comprehensive Rules)
 
 The Comprehensive Rules are published by Wizards of the Coast at
