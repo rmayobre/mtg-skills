@@ -1,116 +1,224 @@
-# mtg-skills
+<p align="center">
+  <img src="docs/images/personal-tutor.webp" width="300"
+       alt="Personal Tutor: a robed scholar in a library looks at a phone, with Magic cards, a scroll and a magnifying glass floating out of it. The banner reads Card &amp; Rule Search.">
+</p>
 
-Claude Agent Skills for Magic: The Gathering.
+# Personal Tutor
 
-## `mtg` skill
+Personal Tutor is a free Magic: The Gathering skill for [Claude](https://claude.ai). Once it is
+installed, you ask Magic questions in plain English, and Claude looks up the real cards and rules
+instead of answering from memory. It can:
 
-Card lookup and deckbuilding help backed by an offline database built from
-[MTGJSON](https://mtgjson.com). Because the data is a local file, Claude
-can look up Oracle text, legality, rulings, printings, and sets without hitting
-any API rate limits. The data is published separately from the skill and
-refreshed weekly, so the skill picks up new cards and banlists without being
-reinstalled.
+- look up cards, legality and rulings
+- answer rules questions, with rule numbers
+- build, check and convert decks
+- track the cards you own
+- help you draft
 
-What it can do (see [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md)):
+There are no commands to learn. The card data and the Comprehensive Rules come with the skill or
+download on first use, so most of it works offline.
 
-- Look up a card by exact, partial, misspelled, or face name
-- Search by text, type, colors, color identity, mana value, P/T, keyword, format, rarity, set
-- List printings, rulings, sets
-- Check a decklist against a format (bans, copy limits, deck size, commander color identity) and show its curve
-- Import and export decklists: Arena, MTGO (.txt and .dek), Moxfield, Archidekt and CSV, with card
-  names fixed against the database
-- Deck math: opening hand and draw odds, a recommended land count and colored-source check
-  (Frank Karsten's method), mana curve and land-drop odds
-- Track your collection: import a ManaBox, Deckbox, Moxfield, Archidekt (or any CSV with a
-  name column) export or a plain list, search only cards you own, find commanders you can
-  build around, and list what a decklist still needs
-- Answer rules questions from the bundled Comprehensive Rules: look up a rule by number (`903.4`),
-  search by keyword (`commander damage`), or read a glossary term
-- Walk through how specific cards interact (stack and priority, triggers, replacement effects,
-  layers and dependency, state-based actions), citing rule numbers: `interaction` lists the
-  rules each card's text touches, and `cite` reads a rule with the rules it refers to
-- Online, when the sandbox has network access:
-  - Scryfall search with function tags (`otag:ramp`, `otag:sacrifice-outlet`) to find cards by role
-  - Today's prices, card images, and buy links from Scryfall
-  - What the missing cards for a deck cost, and budget swaps: cheaper cards with the same
-    role (Scryfall function tags + prices) for one card or a deck's most expensive cards
-  - Combos from [Commander Spellbook](https://commanderspellbook.com): combos using a card, and the combos a decklist has or is one card away from
-  - Import a public deck from a Moxfield or Archidekt link
-  - Commander recommendations from [EDHREC](https://edhrec.com): the most played and highest-synergy cards
-    for a commander (or partner pair, theme, or budget), what a deck is missing, and EDHREC's average deck
-  - Draft and sealed help from [17Lands](https://www.17lands.com): card ratings and grades for a set,
-    archetype win rates, ranking the cards in a pack, and the best colors and a 40-card build for a pool
+**Contents:** [Install](#install) · [Your first questions](#your-first-questions) ·
+[What you can do](#what-you-can-do) · [Live data](#live-data-prices-combos-and-recommendations) ·
+[Updating](#updating) · [Troubleshooting](#troubleshooting) ·
+[How it works](#how-it-works) · [Development](#development) · [Credits](#credits)
 
-The offline commands always work. The online ones call Scryfall, Commander
-Spellbook, EDHREC and 17Lands, cache answers for a day, and space out requests. If
-the sandbox has no network, they say so and Claude answers from the offline data.
+> Personal Tutor is the project's name. The repository is `mtg-skills`, and the skill and plugin
+> are called `mtg`, so that is the name you'll see in Claude.
 
-### Install
+## Install
 
-Card data is not committed to this repo. Each GitHub release attaches it, under
-file names that never change, so `releases/latest/download/<name>` is always the newest:
+| You use | Follow |
+|---------|--------|
+| Claude in the browser or the desktop app's chat | [Claude app](#claude-app) |
+| Claude Code | [Claude Code](#claude-code) |
 
-| Asset | What it is | Use it for |
-|-------|------------|------------|
-| `mtg-skill-bundle-en.zip` | Skill + English card data and rules | claude.ai uploads (works without network) |
-| `mtg-skill.zip` | Skill only, no data | Anywhere with network: downloads data on first use |
-| `mtg-plugin.zip` | Claude Code plugin (skill only) | Installed by the marketplace below |
-| `mtg-dataset-en.tar.xz` | Card database + Comprehensive Rules | Data only; what the skill downloads |
-| `mtg-dataset-en.json` | That dataset's version, schema and sha256 | What the skill checks for updates |
-| `data-fingerprint.json` | Banlists, sets and rules summary | What the weekly refresh compares against |
+### Claude app
 
-Other languages get their own `mtg-dataset-<lang>.*` and `mtg-skill-bundle-<lang>.zip`
-(each holds English plus that language).
-
-#### Claude (claude.ai and the desktop app)
+Skills work on Free, Pro, Max, Team and Enterprise plans.
 
 1. Download [`mtg-skill-bundle-en.zip`](../../releases/latest/download/mtg-skill-bundle-en.zip)
-   from the latest release. Don't unzip it.
-2. In Claude, open **Settings > Capabilities** and turn on **Code execution and
-   file creation**. Skills need it, because the skill runs a Python script.
-3. Open **Customize > Skills** ([claude.ai/customize/skills](https://claude.ai/customize/skills)),
-   upload the zip, and make sure the `mtg` skill is toggled on.
-4. Optional: allow network access for code execution. With `github.com`,
-   `objects.githubusercontent.com` and `release-assets.githubusercontent.com`
-   allowed, the skill fetches newer card data by itself (once a day at most).
-   Add `api.scryfall.com` and `backend.commanderspellbook.com` for prices,
-   Scryfall tags, and combos, `json.edhrec.com` for Commander recommendations,
-   `www.17lands.com` for draft ratings, and `api2.moxfield.com` / `archidekt.com`
-   to import decks from links.
-5. Check it works: start a new chat and ask something like
-   *"What does Lightning Bolt do, and is it legal in Pauper?"*. Claude should run
-   the skill's script instead of answering from memory.
+   (about 11 MB). Keep it zipped. If your browser unzips downloads by itself, turn that off or
+   download it with another browser.
+2. In Claude, open **Settings > Capabilities** and turn on **Code execution and file creation**
+   (some versions call it **Create and edit files**). The skill runs a small Python script, so it needs this.
+3. Open [**Customize > Skills**](https://claude.ai/customize/skills), click **+**, then
+   **Create skill > Upload a skill**, and choose the zip.
+4. Check that the `mtg` skill is switched on.
 
-#### Claude Code (plugin)
+On Team and Enterprise plans, an owner may need to allow code execution and skills for the
+organization first. Claude's help center has more on
+[using skills](https://support.claude.com/en/articles/12512180-use-skills-in-claude).
 
-This repo is a Claude Code plugin marketplace. In a Claude Code session, run:
+### Claude Code
+
+You need `python3` (3.9 or newer) and nothing else. In a Claude Code session, run:
 
 ```
 /plugin marketplace add rmayobre/mtg-skills
 /plugin install mtg@mtg-skills
 ```
 
-Then run `/reload-plugins` (or start a new session). The skill shows up as
-`mtg:mtg`. The plugin holds only the skill; the first command downloads the
-card data (about 10 MB) into `~/.cache/mtg-skill/` and checks for newer data
-once a day after that. Plugin updates are only needed for skill changes.
+If Claude Code says a reload is needed, run `/reload-plugins`. The skill is listed as `mtg:mtg`.
+The first question downloads the card data (about 11 MB), so be online for that one.
 
-If you have no GitHub SSH key and `/plugin marketplace add` fails, set
+If you have no GitHub SSH key and adding the marketplace fails, set
 `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` before starting Claude Code.
 
-#### Claude Code (plain skill)
+<details>
+<summary>Install as a plain skill instead of a plugin</summary>
 
-Or unzip a release zip into your skills folder (the bundle works offline,
-`mtg-skill.zip` downloads data on first use):
+Download the [bundle zip](../../releases/latest/download/mtg-skill-bundle-en.zip) and unzip it
+into a skills folder:
 
 ```bash
 unzip mtg-skill-bundle-en.zip -d ~/.claude/skills/   # every project
 unzip mtg-skill-bundle-en.zip -d .claude/skills/     # one project
 ```
 
-You should end up with `~/.claude/skills/mtg/SKILL.md`. Restart Claude Code to pick it up.
+You should end up with `~/.claude/skills/mtg/SKILL.md` (or `.claude/skills/mtg/SKILL.md`).
+Restart Claude Code to pick it up.
 
-#### Card data updates
+</details>
+
+## Your first questions
+
+Start a new chat and ask:
+
+> What does Lightning Bolt do, and is it legal in Pauper?
+
+Claude should run the skill's script and answer from the card data. The first answer can take a few
+seconds longer while the data unpacks. If Claude answers without using the skill, name it:
+*"Use the mtg skill to..."*.
+
+Then try something bigger:
+
+> Build me a budget Golgari Commander deck about sacrificing creatures, and explain the main plan.
+
+You can keep going in the same chat: *"swap out the expensive cards"*, *"is the land count right?"*,
+*"give me the list for Moxfield"*.
+
+## What you can do
+
+Items marked 🌐 need [live data](#live-data-prices-combos-and-recommendations). Everything else works offline.
+
+### Look up cards
+
+- *"Show me the rulings for Blood Moon."*
+- *"Which sets has Sol Ring been printed in?"*
+- *"Find blue instants that draw cards for two mana or less and are legal in Pauper."*
+
+Misspelled and partial names work too.
+
+### Ask rules questions
+
+- *"How does commander damage work?"*
+- *"What happens with Blood Moon and Urborg, Tomb of Yawgmoth on the battlefield?"*
+- *"If I have trample and deathtouch, how much damage do I need to assign to a blocker?"*
+
+Claude cites rule numbers from the Comprehensive Rules, so you can check the answer. It isn't a
+judge: at a tournament, ask one.
+
+### Build and check decks
+
+Paste a decklist or attach a file from Arena, MTGO, Moxfield or Archidekt, or a CSV.
+
+- *"Is this deck legal in Modern?"* checks bans, copy limits, deck size and color identity.
+- *"Do I have enough lands and blue sources?"* uses Frank Karsten's method.
+- *"What are the odds of having a one-drop in my opening hand?"*
+- *"Convert this list for Arena."*
+- *"Check this deck: `https://moxfield.com/decks/...`"* 🌐 (public Moxfield and Archidekt links)
+- *"What combos are in this deck, or one card away?"* 🌐
+- *"What do most people play with Atraxa, and what is my list missing?"* 🌐
+- *"Find cheaper replacements for the cards over $5."* 🌐
+
+### Use the cards you own
+
+Attach a collection export from ManaBox, Deckbox, Moxfield or Archidekt, any CSV with a card name
+column, or a plain list.
+
+- *"Import my collection. Which commanders could I build around?"*
+- *"Build a deck using only cards I own."*
+- *"What am I missing for this deck, and what would it cost?"* (the cost needs 🌐)
+
+In the Claude app, each new chat may start without your collection, so attach the export again. In
+Claude Code it stays on your computer, in `~/.mtg-skill/collection.json`.
+
+### Draft and sealed 🌐
+
+- *"What are the best commons in FDN?"*
+- *"Pick 3, I'm blue-white so far. Which of these cards should I take?"*
+- *"Here's my sealed pool. Build me a 40-card deck."*
+
+## Live data: prices, combos and recommendations
+
+Prices, combos, Commander recommendations, draft ratings and deck links come from other sites, so
+Claude needs network access for them. In Claude Code this normally works already. In the Claude app,
+turn on **Allow network egress** under **Settings > Capabilities**. On Team and Enterprise plans an owner controls it.
+
+If your settings limit which domains Claude can reach, allow the ones you want:
+
+| For | Domains |
+|-----|---------|
+| Newer card data | `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` |
+| Prices, images, searches by card role, budget swaps ([Scryfall](https://scryfall.com)) | `api.scryfall.com` |
+| Combos ([Commander Spellbook](https://commanderspellbook.com)) | `backend.commanderspellbook.com` |
+| Commander recommendations ([EDHREC](https://edhrec.com)) | `json.edhrec.com` |
+| Draft and sealed ratings ([17Lands](https://www.17lands.com)) | `www.17lands.com` |
+| Deck links | `api2.moxfield.com`, `archidekt.com` |
+
+Answers are cached for a day. Without network access, Claude says the live data is unavailable and
+uses the offline data.
+
+## Updating
+
+**Card data** updates itself. New data is published when sets, banlists or rules change (checked
+every Monday), and the skill looks for it at most once a day when it has network access. You can also
+say *"update the card data"*. In the Claude app without network access, download the newest zip and upload it again.
+
+**The skill itself** changes less often:
+
+- **Claude app:** delete the old `mtg` skill under **Customize > Skills**, then upload the
+  [newest zip](../../releases/latest/download/mtg-skill-bundle-en.zip).
+- **Claude Code:** run `/plugin`, open the **Marketplaces** tab, select `mtg-skills` and choose
+  **Update marketplace**. You can turn on auto-update in the same menu; it is off by default.
+
+## Troubleshooting
+
+| Problem | Try this |
+|---------|----------|
+| Claude answers from memory | Check that the `mtg` skill and code execution are both on, start a new chat, and say "use the mtg skill". |
+| "No card data found" | The skill has no data and no network. Use `mtg-skill-bundle-en.zip`, which includes the data, or allow the GitHub domains above. |
+| "Online lookup failed" | Allow the domain for that feature in the table above. |
+| A new card or ban is missing | Say "update the card data". Very recent changes may not be published yet. |
+| The data "needs a newer version of this skill" | [Update the skill](#updating). It keeps working with the data it has. |
+
+Something else? [Open an issue](https://github.com/rmayobre/mtg-skills/issues).
+
+## How it works
+
+Claude reads the instructions in [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md) and runs a Python script
+that queries a local database built from [MTGJSON](https://mtgjson.com). Because the data is a local
+file, card lookups never hit an API rate limit.
+
+### Release files
+
+Card data is not committed to this repo. Each GitHub release attaches it, under
+file names that never change, so `releases/latest/download/<name>` is always the newest:
+
+| Asset | What it is | Use it for |
+|-------|------------|------------|
+| `mtg-skill-bundle-en.zip` | Skill + English card data and rules | Claude app uploads (works without network) |
+| `mtg-skill.zip` | Skill only, no data | Anywhere with network: downloads data on first use |
+| `mtg-plugin.zip` | Claude Code plugin (skill only) | Installed by the marketplace |
+| `mtg-dataset-en.tar.xz` | Card database + Comprehensive Rules | Data only; what the skill downloads |
+| `mtg-dataset-en.json` | That dataset's version, schema and sha256 | What the skill checks for updates |
+| `data-fingerprint.json` | Banlists, sets and rules summary | What the weekly refresh compares against |
+
+Releases are English only for now. The build supports other languages, which would add
+`mtg-dataset-<lang>.*` and `mtg-skill-bundle-<lang>.zip` (English plus that language).
+
+### Card data updates
 
 The skill finds its data in this order:
 
@@ -128,13 +236,14 @@ never installed; the skill says to update instead.
 ```bash
 python3 scripts/mtg.py data                  # what is in use, last check, latest release
 python3 scripts/mtg.py data update           # check and download now
-python3 scripts/mtg.py data update --language de   # switch to the German dataset
 ```
 
 Settings: `MTG_AUTO_UPDATE=0` turns the daily check off, `MTG_UPDATE_HOURS`
-changes its interval, `MTG_DATASET_LANG` picks the language, and
+changes its interval, `MTG_DATASET_LANG` picks the language (if a release has it), and
 `MTG_DATASET_URL` downloads from another place (a fork's releases, or a local
 `file://` folder).
+
+## Development
 
 ### Versions
 

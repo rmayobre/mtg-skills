@@ -1,6 +1,6 @@
 {
   "name": "mtg",
-  "displayName": "Magic: The Gathering",
+  "displayName": "Personal Tutor",
   "description": "Offline Magic: The Gathering card lookup, Comprehensive Rules search, and deck checking from MTGJSON data that refreshes weekly, plus optional Scryfall prices and tags and Commander Spellbook combos.",
   "author": {
     "name": "rmayobre",

@@ -1,6 +1,6 @@
-# mtg plugin for Claude Code
+# Personal Tutor for Claude Code
 
-Magic: The Gathering for Claude Code. The `mtg` skill looks up cards (Oracle
+Personal Tutor is a Magic: The Gathering plugin for Claude Code. Its `mtg` skill looks up cards (Oracle
 text, mana costs, types, format legality, rulings, printings, and sets) from an
 offline database built from [MTGJSON](https://mtgjson.com), answers rules
 questions from the included Comprehensive Rules, and checks decklists against a
@@ -17,7 +17,7 @@ Install:
 
 Then ask something like *"Is Lightning Bolt legal in Pauper?"*. The skill needs
 `python3` (standard library only). The plugin holds only the skill: the first
-command downloads the card data (about 10 MB, from this repo's GitHub releases)
+command downloads the card data (about 11 MB, from this repo's GitHub releases)
 into `~/.cache/mtg-skill/`, and later commands check for newer data at most once
 a day. Set `MTG_AUTO_UPDATE=0` to turn the check off, or run
 `python3 scripts/mtg.py data update` from the skill to update by hand.

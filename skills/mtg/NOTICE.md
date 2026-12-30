@@ -1,6 +1,6 @@
 # Credits and notices
 
-This skill would not exist without the people behind these projects. Thank you.
+Personal Tutor (the `mtg` skill) would not exist without the people behind these projects. Thank you.
 
 ## MTGJSON (card data)
 
