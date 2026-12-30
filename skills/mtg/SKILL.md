@@ -211,6 +211,37 @@ python3 scripts/mtg.py simulate a.txt b.txt c.txt d.txt --format commander --gam
 - For the details, options and how to compare two versions of a deck, read
   `references/simulate.md`.
 
+## Finding a deck's weaknesses
+
+When the user asks what is wrong with a deck, why it loses, or how to improve
+it from simulated games, run `weaknesses`. It goldfishes the deck, plays it
+against opponents with Forge, compares won and lost games, and lists findings
+with their evidence. Run it once and reason from the report.
+
+```bash
+python3 scripts/mtg.py weaknesses deck.txt --vs foe1.txt --vs foe2.txt --logs logs/
+python3 scripts/mtg.py weaknesses deck.txt --format commander --games 60       # one-on-one games against Forge's precons
+python3 scripts/mtg.py weaknesses deck.txt --goldfish-only                     # no Forge or Java needed
+```
+
+1. Check `forge` first, as above. Without Forge the command still gives the
+   solo half. Say that win rates are missing and why.
+2. Ask who they play against only if it matters to them; without `--vs`,
+   opponents are preconstructed decks from Forge, so call the win rate "against precons".
+   Commander games are one-on-one, which is fast enough for many games; `--table` seats
+   everyone together but gives only a few games in the same time. Say which you used.
+3. It stops after `--max-minutes` (default 8): give your command a longer
+   timeout, or lower it.
+4. Look up the cards named in the report (`card`), and read one typical loss from
+   `--logs` if the cause isn't clear. Drop findings that come from the AI
+   misplaying a card, and say so.
+5. Lead with the win rate and its 95% range, then the two or three main
+   weaknesses, each with its number. Keep "possible" findings worded as possible.
+6. Suggest a few swaps, each tied to a finding, and check legality and color
+   identity. Offer to rerun with the new list, same opponents and `--seed`.
+
+What every line means and its limits: `references/weaknesses.md`.
+
 ## Rules questions
 
 The card data includes the official Comprehensive Rules. Answer rules

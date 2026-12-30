@@ -390,17 +390,41 @@ def _command(java: str, forge: Path, home: Path, deck_dir: Path, files: list, ga
     return cmd
 
 
-def play(java: str, forge: Path, decks: list, games: int, *, jobs: int, max_seconds: float,
-         allow_missing: bool = False, on_game=None, **opts) -> dict:
+def play(java: str, forge: Path, decks: list, games: int, **kwargs) -> dict:
     """Play `games` games between decks (list of .dck texts).
 
     Returns {"games": [...], "missing": [...], "stopped": bool}. Stops early,
     keeping the finished games, when max_seconds is up.
     """
-    results, missing, stopped = [], [], False
-    jobs = max(1, min(jobs, games))
-    deadline = time.monotonic() + max_seconds
-    procs, lines = [], queue.Queue()
+    run = play_matches(java, forge, [(decks, games)], **kwargs)
+    return {"games": run["matches"][0]["games"], "missing": run["missing"], "stopped": run["stopped"]}
+
+
+def _chunks(matches: list, jobs: int) -> list:
+    """[(match index, games)], one per Forge process: every match gets a fair share of the jobs."""
+    out = []
+    for i, (_, games) in enumerate(matches):
+        parts = min(games, max(1, jobs // len(matches) + (1 if i < jobs % len(matches) else 0)))
+        out.append([(i, games // parts + (1 if j < games % parts else 0)) for j in range(parts)])
+    # Interleave, so that the first processes cover as many matches as possible.
+    return [part[n] for n in range(max(map(len, out))) for part in out if n < len(part)]
+
+
+def play_matches(java: str, forge: Path, matches: list, *, jobs: int, max_seconds: float,
+                 allow_missing: bool = False, on_game=None, **opts) -> dict:
+    """Play several matches, `jobs` Forge processes at a time. `matches` is [(list of .dck texts, games)].
+
+    Returns {"matches": [{"games": [...], "missing": [...]}], "missing": [...], "stopped": bool}.
+    Each game dict also has its "match" index. When processes have to wait for
+    their turn, max_seconds is split between them so that no match goes unplayed.
+    """
+    results = [{"games": [], "missing": []} for _ in matches]
+    missing, stopped, played = [], False, 0
+    chunks = _chunks(matches, max(1, jobs))
+    jobs = max(1, min(jobs, len(chunks)))
+    waiting = list(enumerate(chunks))
+    seconds_each = max_seconds / math.ceil(len(chunks) / jobs)
+    running, lines = {}, queue.Queue()  # process number -> its state
 
     def on_sigterm(*_):
         # An agent's command timeout sends SIGTERM, sometimes twice. Exit normally, once, so
@@ -411,71 +435,95 @@ def play(java: str, forge: Path, decks: list, games: int, *, jobs: int, max_seco
     old_handler = signal.signal(signal.SIGTERM, on_sigterm)
     tmp = Path(tempfile.mkdtemp(prefix="mtg-sim-"))
     files = []
-    for i, text in enumerate(decks, 1):
-        files.append(f"deck{i}.dck")
-        (tmp / files[-1]).write_text(text, encoding="utf-8")
+    for m, (decks, _) in enumerate(matches):
+        folder = tmp / f"match{m}"
+        folder.mkdir()
+        files.append([f"deck{i}.dck" for i in range(1, len(decks) + 1)])
+        for name, text in zip(files[m], decks):
+            (folder / name).write_text(text, encoding="utf-8")
 
     def pump(index, stream):
         for line in stream:
             lines.put((index, line))
         lines.put((index, None))
 
-    try:
-        for j in range(jobs):
-            home = tmp / f"home{j}"
-            home.mkdir()
-            share = games // jobs + (1 if j < games % jobs else 0)
-            job_opts = dict(opts)
-            if opts.get("seed") is not None:
-                job_opts["seed"] = opts["seed"] + j
-            # On Windows Forge uses these two folders instead of user.home.
-            env = dict(os.environ, APPDATA=str(home), LOCALAPPDATA=str(home))
-            proc = subprocess.Popen(
-                _command(java, forge, home, tmp, files, share, job_opts),
-                cwd=forge, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-            procs.append(proc)
-            threading.Thread(target=pump, args=(j, proc.stdout), daemon=True).start()
+    def start(index, match, share):
+        home = tmp / f"home{index}"
+        home.mkdir()
+        job_opts = dict(opts)
+        if opts.get("seed") is not None:
+            job_opts["seed"] = opts["seed"] + index
+        # On Windows Forge uses these two folders instead of user.home.
+        env = dict(os.environ, APPDATA=str(home), LOCALAPPDATA=str(home))
+        proc = subprocess.Popen(
+            _command(java, forge, home, tmp / f"match{match}", files[match], share, job_opts),
+            cwd=forge, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        running[index] = {"proc": proc, "match": match, "reader": LogReader(),
+                          "deadline": time.monotonic() + seconds_each}
+        threading.Thread(target=pump, args=(index, proc.stdout), daemon=True).start()
 
-        readers = [LogReader() for _ in procs]
-        tail = []  # last lines, to explain a run that produced nothing
-        running = len(procs)
-        while running:
-            if time.monotonic() > deadline:
+    tail = []  # last lines, to explain a run that produced nothing
+    try:
+        while waiting or running:
+            while waiting and len(running) < jobs:
+                index, (match, share) = waiting.pop(0)
+                start(index, match, share)
+            now = time.monotonic()
+            for index in [i for i, state in running.items() if now > state["deadline"]]:
+                _stop(running.pop(index)["proc"])
                 stopped = True
-                break
+            if not running:
+                continue
             try:
-                index, line = lines.get(timeout=max(0.0, deadline - time.monotonic()))
+                wait = min(state["deadline"] for state in running.values()) - now
+                index, line = lines.get(timeout=max(0.01, wait))
             except queue.Empty:
-                stopped = True
-                break
+                continue
+            state = running.get(index)
+            if state is None:
+                continue  # a late line from a process that was stopped
             if line is None:
-                running -= 1
+                state["proc"].wait()
+                del running[index]
                 continue
             if line.strip():
                 tail = (tail + [line.rstrip()])[-8:]
-            reader = readers[index]
+            reader, result = state["reader"], results[state["match"]]
             game = reader.feed(line)
-            missing += [c for c in reader.missing if c not in missing]
-            if reader.started and missing and not allow_missing:
-                return {"games": [], "missing": missing, "stopped": False}
+            for card in reader.missing:
+                if card not in result["missing"]:
+                    result["missing"].append(card)
+                if card not in missing:
+                    missing.append(card)
+            if reader.started and result["missing"] and not allow_missing:
+                if not played:
+                    return {"matches": results, "missing": missing, "stopped": False}
+                # Keep what other matches have finished; this one is reported as not played.
+                _stop(running.pop(index)["proc"])
+                continue
             if game:
-                results.append(game)
+                played += 1
+                game["match"] = state["match"]
+                result["games"].append(game)
                 if on_game:
-                    on_game(len(results), game)
+                    on_game(played, game)
     except OSError as e:
         raise ForgeError(f"Could not run Forge with {java}: {e}")
     finally:
-        for proc in procs:
-            if proc.poll() is None:
-                proc.kill()
-        for proc in procs:
-            proc.wait()
+        for state in running.values():
+            _stop(state["proc"])
         shutil.rmtree(tmp, ignore_errors=True)
         signal.signal(signal.SIGTERM, old_handler)
-    if not results and not stopped:
+    if not played and not stopped:
         raise ForgeError("Forge stopped without finishing a game. Its last output was:\n  " + "\n  ".join(tail))
-    return {"games": results, "missing": missing, "stopped": stopped}
+    return {"matches": results, "missing": missing, "stopped": stopped}
+
+
+def _stop(proc) -> None:
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait()
 
 
 # ------------------------------------------------------------------------ results
@@ -599,14 +647,14 @@ def cmd_forge(conn, args, mtg) -> None:
     mtg.emit(args, status, "\n".join(lines))
 
 
-def _load_decks(conn, args, mtg) -> tuple:
-    """([(deck, name)], Forge game type) for the decks on the command line."""
-    fmt = args.format.lower() if args.format else None
+def load_decks(conn, mtg, sources, fmt=None, commanders=None) -> tuple:
+    """([(deck, name)], Forge game type) for decklist files or links."""
+    fmt = fmt.lower() if fmt else None
     if fmt in UNSUPPORTED:
         raise mtg.UsageError(f"simulate can't play {fmt}; it supports commander and normal two-player formats.")
-    commanders = list(args.commander or [])
+    commanders = list(commanders or [])
     loaded = []
-    for i, source in enumerate(args.decks):
+    for i, source in enumerate(sources):
         extra = [commanders[i]] if i < len(commanders) and commanders[i] else ()
         deck, unknown = mtg.load_deck(conn, source, fmt or ("commander" if commanders else None), extra)
         for u in unknown:
@@ -627,6 +675,17 @@ def _load_decks(conn, args, mtg) -> tuple:
     return loaded, "commander" if commander_game else "constructed"
 
 
+def dck_texts(conn, mtg, loaded: list) -> list:
+    return [to_dck(deck, name, mtg.front_face_names(conn, decklist.iter_names(deck))) for deck, name in loaded]
+
+
+def missing_cards(forge: Path, names: list) -> ForgeError:
+    return ForgeError(
+        f"Forge {forge_version(forge)} doesn't have: {', '.join(names)}. Check the spelling. New cards "
+        f"may be in a newer Forge (`forge setup --latest`). Or replace them, or use --allow-missing to play "
+        f"without them.")
+
+
 def cmd_simulate(conn, args, mtg) -> None:
     if not 2 <= len(args.decks) <= 6:
         raise mtg.UsageError("Give 2 to 6 decklists, one per player (the same file twice is a mirror match).")
@@ -638,9 +697,9 @@ def cmd_simulate(conn, args, mtg) -> None:
     profiles = sorted(f.stem for f in (forge / "res" / "ai").glob("*.ai"))
     if args.ai and args.ai not in profiles:
         raise mtg.UsageError(f"Unknown AI profile {args.ai}. This Forge has: {', '.join(profiles)}")
-    loaded, game_type = _load_decks(conn, args, mtg)
+    loaded, game_type = load_decks(conn, mtg, args.decks, args.format, args.commander)
     names = [name for _, name in loaded]
-    texts = [to_dck(deck, name, mtg.front_face_names(conn, decklist.iter_names(deck))) for deck, name in loaded]
+    texts = dck_texts(conn, mtg, loaded)
     logs = Path(args.logs) if args.logs else None
     if logs:
         try:
@@ -663,10 +722,7 @@ def cmd_simulate(conn, args, mtg) -> None:
                allow_missing=args.allow_missing, on_game=on_game, type=game_type, game_timeout=timeout,
                ai=args.ai, monte_carlo=args.monte_carlo, seed=args.seed)
     if run["missing"] and not args.allow_missing:
-        raise mtg.UsageError(
-            f"Forge {forge_version(forge)} doesn't have: {', '.join(run['missing'])}. Check the spelling. New cards "
-            f"may be in a newer Forge (`forge setup --latest`). Or replace them, or use --allow-missing to play "
-            f"without them.")
+        raise missing_cards(forge, run["missing"])
 
     report = dict(format=game_type, engine=f"Forge {forge_version(forge)}", games_requested=args.games,
                   games_played=len(run["games"]), stopped_early=run["stopped"], missing_cards=run["missing"],

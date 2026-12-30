@@ -17,6 +17,7 @@ Commands:
   goldfish FILE        Simulate solo games: mulligans, mana, commander turn, clock (see goldfish.py)
   simulate DECK DECK   Full AI-vs-AI games between decks, win rates (needs Forge, see forge.py)
   forge [status|setup] The Forge rules engine that simulate uses: check or download it
+  weaknesses FILE      Find a deck's weak spots: goldfish + Forge games, won vs lost (see weaknesses.py)
   sql QUERY            Run a read-only SQL query (see references/schema.md)
   info                 Database build info (MTGJSON version, languages)
   data [status|update] Which card data is in use; download the newest now
@@ -71,6 +72,7 @@ import goldfish  # noqa: E402  (sibling module: solo-play simulation)
 import limited  # noqa: E402  (sibling module: 17Lands draft/sealed helper, online)
 import online  # noqa: E402  (sibling module, stdlib only)
 import rules as cr  # noqa: E402  (sibling module: Comprehensive Rules parser)
+import weaknesses  # noqa: E402  (sibling module: deck weakness report from both simulators)
 import interactions  # noqa: E402  (sibling module: interaction and cite commands)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -1704,6 +1706,8 @@ def build_parser() -> argparse.ArgumentParser:
     interactions.register(sub, common, sys.modules[__name__])
     # So does the solo-play simulator.
     goldfish.register(sub, common, sys.modules[__name__])
+    # And the report that runs both simulators.
+    weaknesses.register(sub, common, sys.modules[__name__])
     return ap
 
 

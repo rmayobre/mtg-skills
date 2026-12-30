@@ -53,6 +53,9 @@ Brawl, Oathbreaker and Duel Commander are not supported.
   politics badly. A combo deck that loses here may be fine in real hands. No sideboarding
   happens between games.
 
+To find out why a deck loses, use `weaknesses` (`references/weaknesses.md`)
+instead: it plays the games and compares the won ones with the lost ones.
+
 ## Comparing two versions of a deck
 
 1. Run each version against the same opponent decks with the same number of

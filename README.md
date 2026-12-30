@@ -15,7 +15,7 @@ up the real cards and rules instead of answering from memory. It can:
 - build, check, convert and goldfish decks
 - track the cards you own
 - help you draft
-- play full games between your decks (needs an extra download)
+- play full games between your decks and find a deck's weaknesses (needs an extra download)
 
 There are no commands to learn. The card data and the Comprehensive Rules come with the skill or
 download on first use, so most of it works offline.
@@ -200,6 +200,17 @@ included because of its size:
 - Two-player 60- and 40-card decks and Commander tables work. Brawl, Oathbreaker and Duel Commander don't.
 - Forge's AI plays simple, aggressive decks best and combo or control decks poorly. Treat the results as a
   rough comparison.
+
+### Find a deck's weaknesses
+
+- *"Simulate my deck and tell me what its weaknesses are."*
+- *"Why does this deck keep losing to that one? What should I swap?"*
+
+Claude goldfishes the deck, plays it against your opponents' lists (or preconstructed decks) with Forge,
+and compares the games it won with the games it lost. You get win rates, the problems that stand out,
+the evidence for each, and suggested swaps. On a 4-core computer, 40 two-player games took under a minute;
+20 one-on-one Commander games took about a minute. Four-player tables work too but are many times slower.
+Without Forge you still get the goldfishing half.
 
 ### Use the cards you own
 

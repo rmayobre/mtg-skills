@@ -686,17 +686,23 @@ def model_summary(sim: SimDeck) -> dict:
     }
 
 
+def parse_treats(conn, ctx, treats) -> Dict[str, str]:
+    """{card name: spec} from repeated --treat NAME=SPEC options."""
+    overrides = {}
+    for raw in treats or ():
+        name, eq, spec = raw.rpartition("=")
+        if not eq or not name.strip():
+            raise ctx.UsageError(f"--treat needs NAME=SPEC, not {raw!r}")
+        overrides[ctx.resolve_name(conn, name.strip())] = spec
+    return overrides
+
+
 def cmd_goldfish(conn, args, ctx) -> None:
     if not 1 <= args.turns <= 30 or not 1 <= args.games <= 100000:
         raise ctx.UsageError("--turns must be 1-30 and --games 1-100000")
     if args.compare == "-" and args.file == "-":
         raise ctx.UsageError("Only one decklist can come from stdin")
-    overrides = {}
-    for raw in args.treat or ():
-        name, eq, spec = raw.rpartition("=")
-        if not eq or not name.strip():
-            raise ctx.UsageError(f"--treat needs NAME=SPEC, not {raw!r}")
-        overrides[ctx.resolve_name(conn, name.strip())] = spec
+    overrides = parse_treats(conn, ctx, args.treat)
     watch = [ctx.resolve_name(conn, c) for c in args.card or ()]
 
     reports, used = [], set()

@@ -31,6 +31,7 @@ skills/mtg/
   scripts/deckmath.py # hypergeometric odds, Karsten land/color-source math, mana report (pure)
   scripts/goldfish.py # `goldfish` command: solo-play simulation, report, deck comparison (no DB access
                     # except through mtg.py's helpers); scripts/goldfish_cards.py reads Oracle text into its card model
+  scripts/weaknesses.py # `weaknesses` command: runs goldfish and Forge, compares won and lost games
   NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it,
                     # and keep its MIT text in sync with THIRD_PARTY_LICENSES.md; a test checks)
   references/       # extra docs the model reads on demand
@@ -61,6 +62,7 @@ tests/
   test_decklist.py                    # deck import/export, deck math, deck links with faked HTTP
   test_goldfish.py                    # card reading, mana payment, simulated games, goldfish command
   test_forge.py                       # simulate/forge commands with a fake java and faked HTTP
+  test_weaknesses.py                  # weakness report: log reading, statistics, command with a fake java
   test_portability.py                 # Agent Skills spec limits, running outside the skill folder
   test_collection.py                  # collection import/missing/commanders, budget swaps (faked HTTP)
 docs/images/        # README artwork; not part of any release zip, keep files small
@@ -158,6 +160,10 @@ imports, bundles or modifies it, which keeps its GPL-3.0 license apart from this
 To move to a newer Forge, change `PINNED_VERSION` and `PINNED_SHA256` together, then run
 `forge setup` and real `simulate` games (60-card and Commander): the tests use a fake `java`, so
 they can't notice when Forge changes its log wording.
+
+`weaknesses.py` reads the same log for more detail (casts, land plays, life, damage), so check its
+report against the raw `--logs` too when moving to a newer Forge. Its `BENCHMARKS` were measured with
+`goldfish` on real decks; if you change how `goldfish` plays or defines a problem, measure them again.
 
 ## User data
 
