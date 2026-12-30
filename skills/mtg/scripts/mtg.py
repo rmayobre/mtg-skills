@@ -167,7 +167,7 @@ def active_dataset():
 def no_data_message() -> str:
     lang = dataset.chosen_language(DATA_DIR)
     state = dataset.read_state(lang)
-    reason = state.get("error") or "no download was tried (automatic updates are off)"
+    reason = _ACTIVE.get("update_error") or state.get("error") or "no download was tried (automatic updates are off)"
     return (
         f"No card data found. This skill gets its data from {dataset.RELEASES_URL} "
         f"({dataset.archive_name(lang)}), and the download failed: {reason}\n"
@@ -199,8 +199,10 @@ def auto_update(args) -> None:
         have_data = False
     try:
         result = dataset.check_for_update(DATA_DIR, lang, force=not have_data)
-    except dataset.DatasetError:
-        return  # no network etc.; find_db explains if there is no data at all
+    except dataset.DatasetError as e:
+        # No network etc. no_data_message() reports it if there is no data at all.
+        _ACTIVE["update_error"] = str(e)
+        return
     if result["status"] == "updated":
         _ACTIVE.clear()
         print(f"Updated card data to {dataset.describe(result['dataset'])}.", file=sys.stderr)
@@ -1696,6 +1698,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows pipes default to a legacy code page that lacks characters card text uses
+    # (like the minus sign in loyalty abilities), and printing them would crash.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
     conn = None
     try:

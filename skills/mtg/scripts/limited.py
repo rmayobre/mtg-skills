@@ -47,9 +47,9 @@ def page_url(path: str, **params) -> str:
     return f"{SEVENTEEN_LANDS}{path}?{urllib.parse.urlencode({k: v for k, v in params.items() if v})}"
 
 NETWORK_HELP = (
-    "This sandbox could not reach www.17lands.com. Draft ratings need network access: "
-    "in Claude, turn on network access for code execution (Settings > Capabilities) and "
-    "allow www.17lands.com. Until then, judge cards from their Oracle text (offline "
+    "This sandbox could not reach www.17lands.com. Draft ratings need network access. "
+    + online.ALLOW_NETWORK +
+    " If hosts are limited, allow www.17lands.com. Until then, judge cards from their Oracle text (offline "
     "`set CODE` and `card NAME`) and say that 17Lands data was not available."
 )
 

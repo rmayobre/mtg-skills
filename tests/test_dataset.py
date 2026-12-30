@@ -196,6 +196,44 @@ class DatasetTests(unittest.TestCase):
         self.assertIn("No card data found", err)
         self.assertIn("no network access", err)
 
+    def home_only_env(self):
+        """No MTG_CACHE_DIR: use a fake home cache and temp folder, as on a user's computer."""
+        home, temp = self.work / "home-cache", self.work / "tmp"
+        temp.mkdir()
+        del os.environ["MTG_CACHE_DIR"]
+        os.environ["XDG_CACHE_HOME"] = str(home)
+        patcher = mock.patch.object(tempfile, "tempdir", str(temp))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return home / "mtg-skill", temp / "mtg-skill"
+
+    def test_sandbox_reads_data_saved_by_an_earlier_run(self):
+        # Codex's default sandbox: the home folder is readable but not writable, no network.
+        home, temp = self.home_only_env()
+        code, _, err = self.run_cli("card", "Sol Ring", fake=FakeRelease(self.release))
+        self.assertEqual(code, 0, err)
+        with mock.patch.object(dataset, "_can_write", return_value=False):
+            self.assertEqual(dataset.cache_root(), temp)
+            code, out, err = self.run_cli("card", "Sol Ring", "--json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["name"], "Sol Ring")
+
+    def test_bundle_unpacks_to_temp_when_home_is_read_only(self):
+        home, temp = self.home_only_env()
+        self.bundle()
+        with mock.patch.object(dataset, "_can_write", return_value=False):
+            code, _, err = self.run_cli("card", "Sol Ring")
+        self.assertEqual(code, 0, err)
+        self.assertTrue(list((temp / "datasets").glob("bundled-en-*")))
+
+    def test_nowhere_to_write_explains(self):
+        self.bundle()
+        with mock.patch.object(tempfile, "mkdtemp", side_effect=OSError(30, "Read-only file system")):
+            code, _, err = self.run_cli("card", "Sol Ring")
+        self.assertEqual(code, 2)
+        self.assertIn("Could not save card data", err)
+        self.assertIn("outside the sandbox", err)
+
     def test_newer_release_replaces_bundled_data(self):
         self.bundle()
         newer = self.work / "newer-release"

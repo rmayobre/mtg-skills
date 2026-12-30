@@ -5,9 +5,10 @@
 
 # Personal Tutor
 
-Personal Tutor is a free Magic: The Gathering skill for [Claude](https://claude.ai). Once it is
-installed, you ask Magic questions in plain English, and Claude looks up the real cards and rules
-instead of answering from memory. It can:
+Personal Tutor is a free Magic: The Gathering skill for [Claude](https://claude.ai) and other AI
+agents that support [Agent Skills](https://agentskills.io), such as Codex, Gemini CLI, Cursor and
+GitHub Copilot. Once it is installed, you ask Magic questions in plain English, and your agent looks
+up the real cards and rules instead of answering from memory. It can:
 
 - look up cards, legality and rulings
 - answer rules questions, with rule numbers
@@ -24,7 +25,8 @@ download on first use, so most of it works offline.
 [How it works](#how-it-works) · [Development](#development) · [Credits](#credits)
 
 > Personal Tutor is the project's name. The repository is `mtg-skills`, and the skill and plugin
-> are called `mtg`, so that is the name you'll see in Claude.
+> are called `mtg`, so that is the name you'll see in your agent.
+> This page says "Claude" in most places; the rest works the same in other agents.
 
 ## Install
 
@@ -32,6 +34,7 @@ download on first use, so most of it works offline.
 |---------|--------|
 | Claude in the browser or the desktop app's chat | [Claude app](#claude-app) |
 | Claude Code | [Claude Code](#claude-code) |
+| Codex, Gemini CLI, Cursor, GitHub Copilot or another agent | [Other agents](#other-agents) |
 
 ### Claude app
 
@@ -80,6 +83,48 @@ You should end up with `~/.claude/skills/mtg/SKILL.md` (or `.claude/skills/mtg/S
 Restart Claude Code to pick it up.
 
 </details>
+
+### Other agents
+
+Any agent that reads `SKILL.md` skills and can run commands should work. You need `python3` (3.9 or
+newer). Codex, Gemini CLI, Cursor and GitHub Copilot all read skills from `~/.agents/skills/`
+(every project) and `.agents/skills/` (one project).
+
+Download the [bundle zip](../../releases/latest/download/mtg-skill-bundle-en.zip), which includes the
+card data, and unzip it there:
+
+```bash
+mkdir -p ~/.agents/skills
+unzip mtg-skill-bundle-en.zip -d ~/.agents/skills
+```
+
+You should end up with `~/.agents/skills/mtg/SKILL.md`. Restart the agent, then ask a question. To
+call the skill by name, type `$mtg` in Codex or `/mtg` in Cursor and Copilot.
+
+<details>
+<summary>Install with a command instead</summary>
+
+These install the skill without card data, so the first question downloads it (about 11 MB).
+
+```bash
+# Gemini CLI
+gemini skills install https://github.com/rmayobre/mtg-skills --path skills/mtg
+
+# Codex, Cursor, Copilot, Gemini CLI and many others, using the "skills" tool (needs Node.js)
+npx skills add rmayobre/mtg-skills --skill mtg -g
+```
+
+</details>
+
+**Codex** blocks network access and writing outside your project by default. Card and rules lookups
+work with the bundle zip. For prices and other live data, updating the card data, or saving your
+collection, Codex needs your approval to run the command outside its sandbox. You can also turn the
+network on in `~/.codex/config.toml`:
+
+```toml
+[sandbox_workspace_write]
+network_access = true
+```
 
 ## Your first questions
 
@@ -142,7 +187,7 @@ column, or a plain list.
 - *"What am I missing for this deck, and what would it cost?"* (the cost needs 🌐)
 
 In the Claude app, each new chat may start without your collection, so attach the export again. In
-Claude Code it stays on your computer, in `~/.mtg-skill/collection.json`.
+Claude Code and other agents on your computer it stays in `~/.mtg-skill/collection.json`.
 
 ### Draft and sealed 🌐
 
@@ -153,7 +198,8 @@ Claude Code it stays on your computer, in `~/.mtg-skill/collection.json`.
 ## Live data: prices, combos and recommendations
 
 Prices, combos, Commander recommendations, draft ratings and deck links come from other sites, so
-Claude needs network access for them. In Claude Code this normally works already. In the Claude app,
+Claude needs network access for them. In Claude Code this normally works already, and Codex needs
+[your approval](#other-agents). In the Claude app,
 turn on **Allow network egress** under **Settings > Capabilities**. On Team and Enterprise plans an owner controls it.
 
 If your settings limit which domains Claude can reach, allow the ones you want:
@@ -182,6 +228,8 @@ say *"update the card data"*. In the Claude app without network access, download
   [newest zip](../../releases/latest/download/mtg-skill-bundle-en.zip).
 - **Claude Code:** run `/plugin`, open the **Marketplaces** tab, select `mtg-skills` and choose
   **Update marketplace**. You can turn on auto-update in the same menu; it is off by default.
+- **Other agents:** delete the old `mtg` folder and unzip the newest zip in its place, or run your
+  install command again.
 
 ## Troubleshooting
 
@@ -197,7 +245,7 @@ Something else? [Open an issue](https://github.com/rmayobre/mtg-skills/issues).
 
 ## How it works
 
-Claude reads the instructions in [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md) and runs a Python script
+The agent reads the instructions in [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md) and runs a Python script
 that queries a local database built from [MTGJSON](https://mtgjson.com). Because the data is a local
 file, card lookups never hit an API rate limit.
 
@@ -208,7 +256,7 @@ file names that never change, so `releases/latest/download/<name>` is always the
 
 | Asset | What it is | Use it for |
 |-------|------------|------------|
-| `mtg-skill-bundle-en.zip` | Skill + English card data and rules | Claude app uploads (works without network) |
+| `mtg-skill-bundle-en.zip` | Skill + English card data and rules | Claude app uploads and other agents (works without network) |
 | `mtg-skill.zip` | Skill only, no data | Anywhere with network: downloads data on first use |
 | `mtg-plugin.zip` | Claude Code plugin (skill only) | Installed by the marketplace |
 | `mtg-dataset-en.tar.xz` | Card database + Comprehensive Rules | Data only; what the skill downloads |

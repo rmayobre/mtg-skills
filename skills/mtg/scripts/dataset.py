@@ -63,10 +63,22 @@ DEFAULT_UPDATE_HOURS = 24
 MAX_DOWNLOAD_BYTES = 200_000_000
 
 # Generic client name on purpose: no user details leave the sandbox.
-HEADERS = {"User-Agent": "mtg-skill/1.0 (Claude agent skill)"}
+HEADERS = {"User-Agent": "mtg-skill/1.0 (agent skill)"}
 
 # Hosts a download touches: github.com redirects release assets to one of these.
 DOWNLOAD_HOSTS = "github.com, objects.githubusercontent.com and release-assets.githubusercontent.com"
+
+# This skill runs in many agents, each with its own way to give a command more
+# access. Error messages use these sentences (online.py shares the first one).
+ALLOW_NETWORK = (
+    "In an agent that sandboxes commands (Codex, for example), ask the user to approve "
+    "running this command with network access. In the Claude app, they can turn it on under "
+    "Settings > Capabilities."
+)
+ALLOW_WRITE = (
+    "If commands are sandboxed here, ask the user to approve running this one outside the "
+    "sandbox"
+)
 
 
 class DatasetError(Exception):
@@ -83,27 +95,55 @@ def manifest_name(lang: str) -> str:
 
 # ---------------------------------------------------------------- local layout
 
-def cache_root() -> Path:
-    """Folder for unpacked and downloaded datasets.
+def home_cache() -> Path:
+    """~/.cache/mtg-skill: kept between sessions on a normal computer."""
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "mtg-skill"
 
-    $MTG_CACHE_DIR if set, else ~/.cache/mtg-skill (kept between sessions on a
-    normal computer), else the temp folder when the home folder is read-only.
+
+def _can_write(folder: Path) -> bool:
+    """Try a real write: some sandboxes block it even though os.access() says yes."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=folder):
+            return True
+    except OSError:
+        return False
+
+
+def cache_root() -> Path:
+    """Folder where datasets are unpacked and downloaded to.
+
+    $MTG_CACHE_DIR if set, else ~/.cache/mtg-skill, else the temp folder when
+    the home folder is read-only (as in Codex's default sandbox).
     """
     explicit = os.environ.get("MTG_CACHE_DIR")
     if explicit:
         return Path(explicit)
-    home_cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "mtg-skill"
+    home = home_cache()
+    if _can_write(home):
+        return home
     try:
-        home_cache.mkdir(parents=True, exist_ok=True)
-        if os.access(home_cache, os.W_OK):
-            return home_cache
+        return Path(tempfile.gettempdir()) / "mtg-skill"
     except OSError:
-        pass
-    return Path(tempfile.gettempdir()) / "mtg-skill"
+        return home  # nothing is writable, but data from an earlier run can still be read
 
 
 def datasets_dir() -> Path:
     return cache_root() / "datasets"
+
+
+def search_dirs() -> list:
+    """Folders to look for installed datasets in, the writable one first.
+
+    A sandboxed command may only be able to write to the temp folder, yet still
+    read data that an earlier, unsandboxed run saved in the home cache.
+    """
+    dirs = [datasets_dir()]
+    if not os.environ.get("MTG_CACHE_DIR"):
+        home = home_cache() / "datasets"
+        if home not in dirs:
+            dirs.append(home)
+    return dirs
 
 
 class Dataset:
@@ -150,10 +190,8 @@ def read_info(folder: Path):
 def installed(lang: str) -> list:
     """Usable datasets in the cache for this language, newest build first."""
     found = []
-    root = datasets_dir()
-    if not root.is_dir():
-        return found
-    for folder in root.iterdir():
+    folders = [f for root in search_dirs() if root.is_dir() for f in root.iterdir()]
+    for folder in folders:
         if not folder.is_dir() or folder.name.startswith("."):
             continue
         info = read_info(folder)
@@ -180,12 +218,13 @@ def chosen_language(data_dir: Path) -> str:
     env = os.environ.get("MTG_DATASET_LANG")
     if env:
         return env.strip().lower()
-    try:
-        saved = (datasets_dir() / "language").read_text(encoding="utf-8").strip()
+    for folder in search_dirs():
+        try:
+            saved = (folder / "language").read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
         if saved:
             return saved
-    except OSError:
-        pass
     bundled = bundled_archives(data_dir)
     if DEFAULT_LANGUAGE in bundled or not bundled:
         return DEFAULT_LANGUAGE
@@ -193,8 +232,16 @@ def chosen_language(data_dir: Path) -> str:
 
 
 def save_language(lang: str) -> None:
-    datasets_dir().mkdir(parents=True, exist_ok=True)
-    (datasets_dir() / "language").write_text(lang + "\n", encoding="utf-8")
+    try:
+        datasets_dir().mkdir(parents=True, exist_ok=True)
+        (datasets_dir() / "language").write_text(lang + "\n", encoding="utf-8")
+    except OSError as e:
+        raise _write_error(e)
+
+
+def _write_error(err: OSError) -> DatasetError:
+    return DatasetError(f"Could not save card data in {datasets_dir()} ({err}). {ALLOW_WRITE}, "
+                        f"or set MTG_CACHE_DIR to a folder it can write to.")
 
 
 def file_sha256(path: Path) -> str:
@@ -217,8 +264,11 @@ def install_archive(archive: Path, folder_name: str) -> Dataset:
     final = root / folder_name
     if (final / "dataset.json").is_file():
         return Dataset(final, read_info(final) or {})
-    root.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(dir=root, prefix=".partial-"))
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(dir=root, prefix=".partial-"))
+    except OSError as e:
+        raise _write_error(e)
     try:
         try:
             with tarfile.open(archive, "r:xz") as tar:
@@ -255,15 +305,24 @@ def ensure_bundled(data_dir: Path, lang: str):
     st = archive.stat()
     # Size and mtime in the folder name: a newer bundle unpacks again.
     name = f"bundled-{lang}-{st.st_size}-{int(st.st_mtime)}"
-    if not (datasets_dir() / name / "dataset.json").is_file():
-        print("Unpacking card data (first run only)...", file=sys.stderr)
+    for folder in search_dirs():
+        info = read_info(folder / name)
+        if info and (folder / name / "mtg.sqlite").is_file():
+            return Dataset(folder / name, info)
+    print("Unpacking card data (first run only)...", file=sys.stderr)
     return install_archive(archive, name)
 
 
 def best(data_dir: Path, lang: str):
     """The dataset to use: newest of the bundled and downloaded copies, or None."""
-    ensure_bundled(data_dir, lang)
+    error = None
+    try:
+        ensure_bundled(data_dir, lang)
+    except DatasetError as e:
+        error = e  # e.g. nowhere to unpack to; data from an earlier run may still do
     found = installed(lang)
+    if error and not found:
+        raise error
     return found[0] if found else None
 
 
@@ -327,10 +386,9 @@ def _network_error(url: str, err: Exception) -> DatasetError:
             return DatasetError(f"{url} returned HTTP {err.code}.")
     reason = getattr(err, "reason", err)
     return DatasetError(
-        f"Could not download card data from {url} ({reason}). The sandbox probably has no "
-        f"network access. To allow it, turn on network access for code execution and allow "
-        f"{DOWNLOAD_HOSTS}. Or upload the skill zip that includes data (mtg-skill-bundle-<lang>.zip "
-        f"from {RELEASES_URL})."
+        f"Could not download card data from {url} ({reason}). This command probably has no "
+        f"network access. {ALLOW_NETWORK} It needs {DOWNLOAD_HOSTS}. Or install the skill zip "
+        f"that includes data (mtg-skill-bundle-<lang>.zip from {RELEASES_URL})."
     )
 
 
@@ -353,8 +411,11 @@ def download_archive(lang: str, manifest: dict) -> Path:
     """Download the archive to a temp file in the cache and check its size and sha256."""
     url = f"{base_url()}/{manifest.get('archive') or archive_name(lang)}"
     request = urllib.request.Request(url, headers=HEADERS)
-    datasets_dir().mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=datasets_dir(), prefix=".download-", suffix=".tar.xz")
+    try:
+        datasets_dir().mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(dir=datasets_dir(), prefix=".download-", suffix=".tar.xz")
+    except OSError as e:
+        raise _write_error(e)
     tmp = Path(tmp_name)
     h = hashlib.sha256()
     size = 0
@@ -384,7 +445,8 @@ def download_archive(lang: str, manifest: dict) -> Path:
 
 def _remove_old_downloads(lang: str, keep: Path) -> None:
     for d in installed(lang):
-        if d.source == "downloaded" and d.path != keep:
+        # Only next to the new one: another cache folder may be read-only.
+        if d.source == "downloaded" and d.path != keep and d.path.parent == keep.parent:
             shutil.rmtree(d.path, ignore_errors=True)
 
 
