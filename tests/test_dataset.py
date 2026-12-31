@@ -127,6 +127,12 @@ class DatasetTests(unittest.TestCase):
         self.assertIn("Copyright © 2018 – Present, Zach Halpern", notice)
         self.assertIn("The above copyright notice and this permission notice shall be included", notice)
 
+    def test_skill_ships_the_project_license(self):
+        # The GPL must travel with every copy, so the skill folder holds the root LICENSE too.
+        text = (ROOT / "LICENSE").read_bytes()
+        self.assertIn(b"GNU GENERAL PUBLIC LICENSE", text)
+        self.assertEqual((ROOT / "skills" / "mtg" / "LICENSE").read_bytes(), text)
+
     def test_third_party_licenses_match_notice(self):
         # The repo-level file and the shipped NOTICE.md must carry the same MTGJSON MIT text.
         def words(text):

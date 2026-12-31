@@ -8,7 +8,7 @@
   },
   "homepage": "https://github.com/rmayobre/personal-tutor",
   "repository": "https://github.com/rmayobre/personal-tutor",
-  "license": "BSD-3-Clause",
+  "license": "GPL-3.0-only",
   "keywords": ["magic-the-gathering", "mtg", "cards", "rules", "deckbuilding", "commander"],
   "network": {
     "hosts": [

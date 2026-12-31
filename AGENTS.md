@@ -34,6 +34,7 @@ skills/mtg/
   scripts/goldfish.py # `goldfish` command: solo-play simulation, report, deck comparison (no DB access
                     # except through mtg.py's helpers); scripts/goldfish_cards.py reads Oracle text into its card model
   scripts/weaknesses.py # `weaknesses` command: runs goldfish and Forge, compares won and lost games
+  LICENSE           # copy of the root LICENSE (GPL-3.0-only), so every zip carries it; a test checks
   NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it,
                     # and keep its MIT text in sync with THIRD_PARTY_LICENSES.md; a test checks)
   references/       # extra docs the model reads on demand
@@ -158,7 +159,8 @@ database (not just the fixture) and look at the outliers.
 ## Full game simulation
 
 `forge.py` runs [Forge](https://github.com/Card-Forge/forge) as a separate process and never
-imports, bundles or modifies it, which keeps its GPL-3.0 license apart from this repo's BSD code.
+imports, bundles or modifies it. Both projects are GPL-3.0, but keep them separate: shipping Forge
+would add its source and notice obligations (and its size) to every release.
 To move to a newer Forge, change `PINNED_VERSION` and `PINNED_SHA256` together, then run
 `forge setup` and real `simulate` games (60-card and Commander): the tests use a fake `java`, so
 they can't notice when Forge changes its log wording.
