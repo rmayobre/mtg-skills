@@ -22,11 +22,16 @@ skills/mtg/
                     # ($MTG_COLLECTION or ~/.mtg-skill/collection.json), owned/missing math
   scripts/budget.py # budget swaps: guesses a card's role from Oracle text, builds the Scryfall query
   scripts/edhrec.py # `edhrec` command: EDHREC commander recommendations (online, via online.py)
+  scripts/forge.py  # `simulate` and `forge`: full AI games with the Forge engine (Java, GPL-3.0,
+                    # downloaded on request, never shipped); parses Forge's log output
   scripts/limited.py # `limited` command: 17Lands draft ratings, pick order, sealed builds (online)
   scripts/dataset.py # finds, unpacks, and downloads card data (dataset archives); daily update check
   scripts/decklist.py # decklist parse/export (Arena, MTGO, Moxfield, Archidekt, CSV, .dek) and
                     # Moxfield/Archidekt links; no DB access, import it from other features
   scripts/deckmath.py # hypergeometric odds, Karsten land/color-source math, mana report (pure)
+  scripts/goldfish.py # `goldfish` command: solo-play simulation, report, deck comparison (no DB access
+                    # except through mtg.py's helpers); scripts/goldfish_cards.py reads Oracle text into its card model
+  scripts/weaknesses.py # `weaknesses` command: runs goldfish and Forge, compares won and lost games
   NOTICE.md         # credits + MTGJSON's MIT notice; ships in every zip and dataset (keep it,
                     # and keep its MIT text in sync with THIRD_PARTY_LICENSES.md; a test checks)
   references/       # extra docs the model reads on demand
@@ -55,6 +60,9 @@ tests/
   test_fingerprint.py                 # data fingerprint and change detection
   test_dataset.py                     # dataset archives, bundled data, downloads with faked HTTP
   test_decklist.py                    # deck import/export, deck math, deck links with faked HTTP
+  test_goldfish.py                    # card reading, mana payment, simulated games, goldfish command
+  test_forge.py                       # simulate/forge commands with a fake java and faked HTTP
+  test_weaknesses.py                  # weakness report: log reading, statistics, command with a fake java
   test_portability.py                 # Agent Skills spec limits, running outside the skill folder
   test_collection.py                  # collection import/missing/commanders, budget swaps (faked HTTP)
 docs/images/        # README artwork; not part of any release zip, keep files small
@@ -76,7 +84,8 @@ docs/images/        # README artwork; not part of any release zip, keep files sm
   Network calls live only in `scripts/online.py` (the opt-in `scryfall`,
   `price`, `combos`, and `budget` commands, and `collection missing --prices`,
   plus deck links (`decklist.fetch_url`), `edhrec.py` and `limited.py`, which
-  fetch through `online.request_json`) and `scripts/dataset.py` (data downloads:
+  fetch through `online.request_json`), `scripts/forge.py` (only `forge setup`,
+  which the user must ask for) and `scripts/dataset.py` (data downloads:
   at most one small check a day, `MTG_AUTO_UPDATE=0` turns it off, failures are
   silent and fall back to local data). They must cache responses, space out
   requests, send a generic User-Agent (no user details), fail with a clear
@@ -136,6 +145,25 @@ names against the database. New deck features (collections, budget swaps,
 recommendations) should build on it and on `decklist.Deck` (sections
 `commander`, `companion`, `main`, `side`, `maybe`) rather than parse text
 again. Keep `decklist.py` and `deckmath.py` free of database access.
+
+## Goldfish simulator
+
+`goldfish_cards.read_card` pattern-matches Oracle text; `goldfish.Game` plays it.
+Text it doesn't understand must do nothing and be reported in `notes`, never
+guessed silently. After changing a pattern, read every card in the real
+database (not just the fixture) and look at the outliers.
+
+## Full game simulation
+
+`forge.py` runs [Forge](https://github.com/Card-Forge/forge) as a separate process and never
+imports, bundles or modifies it, which keeps its GPL-3.0 license apart from this repo's BSD code.
+To move to a newer Forge, change `PINNED_VERSION` and `PINNED_SHA256` together, then run
+`forge setup` and real `simulate` games (60-card and Commander): the tests use a fake `java`, so
+they can't notice when Forge changes its log wording.
+
+`weaknesses.py` reads the same log for more detail (casts, land plays, life, damage), so check its
+report against the raw `--logs` too when moving to a newer Forge. Its `BENCHMARKS` were measured with
+`goldfish` on real decks; if you change how `goldfish` plays or defines a problem, measure them again.
 
 ## User data
 

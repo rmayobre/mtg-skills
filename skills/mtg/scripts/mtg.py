@@ -14,6 +14,10 @@ Commands:
   export FILE          Convert a decklist for Arena, MTGO, Moxfield, Archidekt (or JSON)
   mana FILE            Deck math: land count, colored sources, curve (Karsten method)
   odds                 Draw odds: chance to see N copies by a given turn
+  goldfish FILE        Simulate solo games: mulligans, mana, commander turn, clock (see goldfish.py)
+  simulate DECK DECK   Full AI-vs-AI games between decks, win rates (needs Forge, see forge.py)
+  forge [status|setup] The Forge rules engine that simulate uses: check or download it
+  weaknesses FILE      Find a deck's weak spots: goldfish + Forge games, won vs lost (see weaknesses.py)
   sql QUERY            Run a read-only SQL query (see references/schema.md)
   info                 Database build info (MTGJSON version, languages)
   data [status|update] Which card data is in use; download the newest now
@@ -62,10 +66,13 @@ import collection as coll  # noqa: E402  (sibling module: the user's card collec
 import dataset  # noqa: E402  (sibling module: finds, unpacks, and updates card data)
 import decklist  # noqa: E402  (sibling module: decklist parsing, export, Moxfield/Archidekt links)
 import deckmath  # noqa: E402  (sibling module: draw odds, land and color-source math)
+import forge  # noqa: E402  (sibling module: full AI games with the Forge engine)
 import edhrec  # noqa: E402  (sibling module: EDHREC commander recommendations, online)
+import goldfish  # noqa: E402  (sibling module: solo-play simulation)
 import limited  # noqa: E402  (sibling module: 17Lands draft/sealed helper, online)
 import online  # noqa: E402  (sibling module, stdlib only)
 import rules as cr  # noqa: E402  (sibling module: Comprehensive Rules parser)
+import weaknesses  # noqa: E402  (sibling module: deck weakness report from both simulators)
 import interactions  # noqa: E402  (sibling module: interaction and cite commands)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -1692,8 +1699,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("term", nargs="+")
     p.set_defaults(func=cmd_glossary, needs_db=False)
 
+    # Full game simulation (simulate, forge) lives in its own module.
+    forge.register(sub, common, sys.modules[__name__])
+
     # Rules interaction walkthroughs live in their own module.
     interactions.register(sub, common, sys.modules[__name__])
+    # So does the solo-play simulator.
+    goldfish.register(sub, common, sys.modules[__name__])
+    # And the report that runs both simulators.
+    weaknesses.register(sub, common, sys.modules[__name__])
     return ap
 
 
