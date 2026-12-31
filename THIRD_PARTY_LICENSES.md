@@ -1,6 +1,6 @@
 # Third-party licenses
 
-This repository's own code is under the BSD 3-Clause License ([LICENSE](LICENSE)).
+This repository's own code is under the GNU GPL, version 3 only ([LICENSE](LICENSE)).
 The release downloads also contain or use material from the projects below. The
 same notices ship inside every release download as `NOTICE.md` (in each skill,
 bundle and plugin zip, and in each `mtg-dataset-<lang>.tar.xz`); the source copy

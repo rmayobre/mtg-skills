@@ -2,6 +2,14 @@
 
 Personal Tutor (the `mtg` skill) would not exist without the people behind these projects. Thank you.
 
+## This skill's code
+
+Copyright (C) 2026 Ryan Bishop Mayobre. The skill's code is free software under the
+GNU General Public License, version 3 only, with no warranty. The full text is in the
+skill's `LICENSE` file and at https://www.gnu.org/licenses/gpl-3.0.html. Source:
+https://github.com/rmayobre/personal-tutor. The card data and rules below are not
+covered by it; they keep their owners' terms.
+
 ## MTGJSON (card data)
 
 All card data (Oracle text, types, legalities, rulings, printings, sets) comes

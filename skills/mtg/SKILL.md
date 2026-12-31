@@ -1,7 +1,7 @@
 ---
 name: mtg
 description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander, variants), help build or check decks, import and export decklists (Arena, MTGO, Moxfield, Archidekt), do deck math (draw odds, land counts, colored sources), goldfish decks (solo games), simulate full games (Forge engine) and find a deck's weaknesses, track the user's card collection (import CSVs; what can I build, what am I missing), using offline data, plus optional online lookups for card prices and images, budget swaps, Scryfall function tags (otag:ramp), Commander Spellbook combos, EDHREC Commander recommendations, and 17Lands draft/sealed ratings. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, budget decks, their collection, decklists, mana bases, deckbuilding, deck matchups, what to play with a commander, or drafting/sealed.
-license: BSD-3-Clause for the code; NOTICE.md has the card data licenses
+license: GPL-3.0-only for the code (see LICENSE); NOTICE.md has the card data licenses
 compatibility: Needs Python 3.9+ (standard library only) and an agent that can run commands. Works offline when the skill includes its data; otherwise the first run downloads it from GitHub. Prices, combos, recommendations and draft ratings need network access. Full game simulation also needs Java 17+ and a 300 MB download.
 ---
 

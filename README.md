@@ -417,5 +417,15 @@ under the [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpo
 Not approved/endorsed by Wizards. Portions of the materials used are property
 of Wizards of the Coast. ©Wizards of the Coast LLC.
 
-This repository's own code is under the BSD 3-Clause License ([LICENSE](LICENSE)).
+## License
+
+Copyright (C) 2026 Ryan Bishop Mayobre
+
+Personal Tutor's own code is free software under the GNU General Public License,
+version 3 only ([LICENSE](LICENSE)). You may use, change and share it; if you distribute
+it or a modified version, you must pass on the same freedoms and the source code. It
+comes with no warranty. Releases up to v2.1.0, and data refreshes of them (v2.1.x), are
+under the BSD 3-Clause License they shipped with.
+
+The license covers the code, not the card data or rules, which keep their owners' terms.
 Full third-party license texts are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
