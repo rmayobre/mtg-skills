@@ -55,7 +55,7 @@ user that card lookups need either network access for the commands you run
 (allowing `github.com`,
 `objects.githubusercontent.com` and `release-assets.githubusercontent.com`) or
 the skill zip that includes data, `mtg-skill-bundle-en.zip` from
-https://github.com/rmayobre/mtg-skills/releases. Then answer from general
+https://github.com/rmayobre/personal-tutor/releases. Then answer from general
 knowledge, clearly saying it is unverified and may be out of date.
 
 If a note says the latest data `needs a newer version of this skill`, keep

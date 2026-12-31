@@ -4,9 +4,11 @@ Guidance for AI coding agents (Claude Code, Codex, Copilot, etc.) working in thi
 
 ## What this repo is
 
-Personal Tutor: agent skills for Magic: The Gathering. "Personal Tutor" is the display name
-only. The identifiers stay as they are because installs and downloads depend on them:
-repo and marketplace `mtg-skills`, plugin and skill `mtg`, and the `mtg-*` asset names.
+Personal Tutor: agent skills for Magic: The Gathering. The repo is
+`rmayobre/personal-tutor` (renamed from `mtg-skills`; never create a new repo with the old
+name, because installed copies still reach this one through GitHub's redirect). The other
+identifiers stay as they are because installs and downloads depend on them: marketplace
+`mtg-skills`, plugin and skill `mtg`, and the `mtg-*` asset names.
 
 Each skill lives in `skills/<name>/` and
 follows the Claude Agent Skill layout:

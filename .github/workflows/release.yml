@@ -316,7 +316,7 @@ jobs:
 
           Which file do I want?
           - **claude.ai**: upload \`mtg-skill-bundle-en.zip\` under Customize > Skills. It works without network access and, when network access is on, downloads newer card data by itself.
-          - **Claude Code**: \`/plugin marketplace add rmayobre/mtg-skills\` then \`/plugin install mtg@mtg-skills\`. Card data downloads on first use and refreshes daily.
+          - **Claude Code**: \`/plugin marketplace add rmayobre/personal-tutor\` then \`/plugin install mtg@mtg-skills\`. Card data downloads on first use and refreshes daily.
           - **Codex, Gemini CLI, Cursor, Copilot and other agents**: unzip \`mtg-skill-bundle-en.zip\` into \`~/.agents/skills/\`.
           - \`mtg-skill.zip\`: the skill without data (downloads it on first use; needs network).
           - \`mtg-dataset-<lang>.tar.xz\`: the card data alone.
