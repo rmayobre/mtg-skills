@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "build"))
-sys.path.insert(0, str(ROOT / "skills" / "mtg" / "scripts"))
+sys.path.insert(0, str(ROOT / "skills" / "personal-tutor" / "scripts"))
 
 import build_db  # noqa: E402
 import mtg  # noqa: E402
@@ -140,9 +140,9 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(json.loads(out), [{"status": "Restricted"}])
 
     def test_size_limit(self):
-        skill = Path(self.tmp.name) / "big" / "mtg"
+        skill = Path(self.tmp.name) / "big" / "personal-tutor"
         skill.mkdir(parents=True)
-        (skill / "SKILL.md").write_text("---\nname: mtg\n---\n", encoding="utf-8")
+        (skill / "SKILL.md").write_text("---\nname: personal-tutor\n---\n", encoding="utf-8")
         ds = Path(self.tmp.name) / "big" / "mtg-dataset-en.tar.xz"
         ds.write_bytes(b"x" * 2_000_000)
         out = Path(self.tmp.name) / "big.zip"
@@ -151,9 +151,9 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(package_skill.package(skill, out, datasets=[ds], max_mb=3)["files"], 2)
 
     def make_skill(self, name):
-        skill = Path(self.tmp.name) / name / "mtg"
+        skill = Path(self.tmp.name) / name / "personal-tutor"
         (skill / "data").mkdir(parents=True)
-        (skill / "SKILL.md").write_text("---\nname: mtg\n---\n", encoding="utf-8")
+        (skill / "SKILL.md").write_text("---\nname: personal-tutor\n---\n", encoding="utf-8")
         # A local dev build in data/ must never end up in a zip.
         (skill / "data" / "mtg.sqlite").write_bytes(self.en.read_bytes())
         return skill
@@ -163,7 +163,7 @@ class BuildTests(unittest.TestCase):
         out = Path(self.tmp.name) / "out.zip"
         package_skill.package(skill, out)
         with zipfile.ZipFile(out) as zf:
-            self.assertEqual(sorted(zf.namelist()), ["mtg/SKILL.md"])
+            self.assertEqual(sorted(zf.namelist()), ["personal-tutor/SKILL.md"])
 
     def test_package_bundle_includes_dataset(self):
         skill = self.make_skill("bundle")
@@ -172,7 +172,7 @@ class BuildTests(unittest.TestCase):
         out = Path(self.tmp.name) / "bundle.zip"
         package_skill.package(skill, out, datasets=[ds])
         with zipfile.ZipFile(out) as zf:
-            self.assertEqual(sorted(zf.namelist()), ["mtg/SKILL.md", "mtg/data/mtg-dataset-en.tar.xz"])
+            self.assertEqual(sorted(zf.namelist()), ["personal-tutor/SKILL.md", "personal-tutor/data/mtg-dataset-en.tar.xz"])
         with self.assertRaises(SystemExit):
             package_skill.package(skill, out, datasets=[self.en])  # not a dataset archive
 
@@ -185,7 +185,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(sorted(zf.namelist()), [
                 "mtg/.claude-plugin/plugin.json",
                 "mtg/README.md",
-                "mtg/skills/mtg/SKILL.md",
+                "mtg/skills/personal-tutor/SKILL.md",
             ])
             plugin = json.loads(zf.read("mtg/.claude-plugin/plugin.json"))
         self.assertEqual(plugin["name"], "mtg")

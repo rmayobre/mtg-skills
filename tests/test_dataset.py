@@ -25,7 +25,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "build"))
-sys.path.insert(0, str(ROOT / "skills" / "mtg" / "scripts"))
+sys.path.insert(0, str(ROOT / "skills" / "personal-tutor" / "scripts"))
 
 import build_db  # noqa: E402
 import dataset  # noqa: E402
@@ -123,7 +123,7 @@ class DatasetTests(unittest.TestCase):
         self.assertIn("MIT", m["credits"]["card_data"])
 
     def test_skill_ships_mtgjson_license_notice(self):
-        notice = (ROOT / "skills" / "mtg" / "NOTICE.md").read_text(encoding="utf-8")
+        notice = (ROOT / "skills" / "personal-tutor" / "NOTICE.md").read_text(encoding="utf-8")
         self.assertIn("Copyright © 2018 – Present, Zach Halpern", notice)
         self.assertIn("The above copyright notice and this permission notice shall be included", notice)
 
@@ -131,13 +131,13 @@ class DatasetTests(unittest.TestCase):
         # The GPL must travel with every copy, so the skill folder holds the root LICENSE too.
         text = (ROOT / "LICENSE").read_bytes()
         self.assertIn(b"GNU GENERAL PUBLIC LICENSE", text)
-        self.assertEqual((ROOT / "skills" / "mtg" / "LICENSE").read_bytes(), text)
+        self.assertEqual((ROOT / "skills" / "personal-tutor" / "LICENSE").read_bytes(), text)
 
     def test_third_party_licenses_match_notice(self):
         # The repo-level file and the shipped NOTICE.md must carry the same MTGJSON MIT text.
         def words(text):
             return " ".join(text.replace(">", " ").split())
-        notice = words((ROOT / "skills" / "mtg" / "NOTICE.md").read_text(encoding="utf-8"))
+        notice = words((ROOT / "skills" / "personal-tutor" / "NOTICE.md").read_text(encoding="utf-8"))
         third = (ROOT / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
         mit = third[third.index("Copyright ©"):third.index("SOFTWARE.\n```") + len("SOFTWARE.")]
         self.assertIn(words(mit), notice)

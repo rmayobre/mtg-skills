@@ -25,7 +25,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "skills" / "mtg" / "scripts"
+SCRIPTS = ROOT / "skills" / "personal-tutor" / "scripts"
 sys.path.insert(0, str(ROOT / "build"))
 sys.path.insert(0, str(SCRIPTS))
 

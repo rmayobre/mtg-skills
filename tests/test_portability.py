@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / "skills" / "mtg"
+SKILL = ROOT / "skills" / "personal-tutor"
 sys.path.insert(0, str(ROOT / "build"))
 
 import build_db  # noqa: E402

@@ -4,11 +4,11 @@
 Wizards renames the file on every update (for example
 "MagicCompRules 20261106.txt"), so this reads the rules page and takes the TXT
 link from it instead of hardcoding a URL. The text is cleaned up (encoding,
-line endings; see skills/mtg/scripts/rules.py), parsed once to make sure it
+line endings; see skills/personal-tutor/scripts/rules.py), parsed once to make sure it
 looks right, and written as UTF-8.
 
 Usage:
-  python3 build/fetch_rules.py --out skills/mtg/data/rules.txt
+  python3 build/fetch_rules.py --out skills/personal-tutor/data/rules.txt
   python3 build/fetch_rules.py --url "https://media.wizards.com/.../MagicCompRules 20261106.txt" --out ...
   python3 build/fetch_rules.py --input MagicCompRules.txt --out ...   # local file, no download
 
@@ -25,7 +25,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "skills" / "mtg" / "scripts"))
+sys.path.insert(0, str(ROOT / "skills" / "personal-tutor" / "scripts"))
 
 import rules as cr  # noqa: E402  (the skill's own parser, so build and runtime agree)
 
