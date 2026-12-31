@@ -25,8 +25,9 @@ download on first use, so most of it works offline.
 [Updating](#updating) · [Troubleshooting](#troubleshooting) ·
 [How it works](#how-it-works) · [Development](#development) · [Credits](#credits)
 
-> Personal Tutor is the project's name. The repository is `mtg-skills`, and the skill and plugin
-> are called `mtg`, so that is the name you'll see in your agent.
+> Personal Tutor is the project's name. The skill and plugin are called `mtg`, so that is the name
+> you'll see in your agent. The Claude Code marketplace is still called `mtg-skills`, which was the
+> repository's old name.
 > This page says "Claude" in most places; the rest works the same in other agents.
 
 ## Install
@@ -59,7 +60,7 @@ organization first. Claude's help center has more on
 You need `python3` (3.9 or newer) and nothing else. In a Claude Code session, run:
 
 ```
-/plugin marketplace add rmayobre/mtg-skills
+/plugin marketplace add rmayobre/personal-tutor
 /plugin install mtg@mtg-skills
 ```
 
@@ -109,10 +110,10 @@ These install the skill without card data, so the first question downloads it (a
 
 ```bash
 # Gemini CLI
-gemini skills install https://github.com/rmayobre/mtg-skills --path skills/mtg
+gemini skills install https://github.com/rmayobre/personal-tutor --path skills/mtg
 
 # Codex, Cursor, Copilot, Gemini CLI and many others, using the "skills" tool (needs Node.js)
-npx skills add rmayobre/mtg-skills --skill mtg -g
+npx skills add rmayobre/personal-tutor --skill mtg -g
 ```
 
 </details>
@@ -277,7 +278,7 @@ say *"update the card data"*. In the Claude app without network access, download
 | A new card or ban is missing | Say "update the card data". Very recent changes may not be published yet. |
 | The data "needs a newer version of this skill" | [Update the skill](#updating). It keeps working with the data it has. |
 
-Something else? [Open an issue](https://github.com/rmayobre/mtg-skills/issues).
+Something else? [Open an issue](https://github.com/rmayobre/personal-tutor/issues).
 
 ## How it works
 

@@ -52,7 +52,7 @@ SCHEMA_VERSION = 2
 # Layout of the archive itself (which files, what dataset.json holds).
 DATASET_FORMAT = 1
 
-RELEASES_URL = "https://github.com/rmayobre/mtg-skills/releases"
+RELEASES_URL = "https://github.com/rmayobre/personal-tutor/releases"
 DEFAULT_BASE_URL = RELEASES_URL + "/latest/download"
 DEFAULT_LANGUAGE = "en"
 MEMBERS = ("dataset.json", "mtg.sqlite", "rules.txt", "NOTICE.md")
