@@ -11,7 +11,7 @@ archive from build/make_dataset.py. So one skill folder makes:
 
 The skill zip contains the skill folder at its top level:
 
-  mtg/
+  personal-tutor/
     SKILL.md
     scripts/...
     references/...
@@ -23,15 +23,15 @@ in .claude-plugin/marketplace.json installs it with an `archive` source:
   mtg/
     .claude-plugin/plugin.json   (copied from the manifest, with "version" set)
     README.md                    (and any other files next to .claude-plugin/)
-    skills/mtg/SKILL.md
-    skills/mtg/scripts/...
-    skills/mtg/data/...            (only with --dataset)
+    skills/personal-tutor/SKILL.md
+    skills/personal-tutor/scripts/...
+    skills/personal-tutor/data/...   (only with --dataset)
 
 Usage:
-  python3 build/package_skill.py skills/mtg dist/mtg-skill.zip --max-mb 29
-  python3 build/package_skill.py skills/mtg dist/mtg-skill-bundle-en.zip --max-mb 29 \
+  python3 build/package_skill.py skills/personal-tutor dist/mtg-skill.zip --max-mb 29
+  python3 build/package_skill.py skills/personal-tutor dist/mtg-skill-bundle-en.zip --max-mb 29 \
       --dataset dist/mtg-dataset-en.tar.xz
-  python3 build/package_skill.py skills/mtg dist/mtg-plugin.zip --max-mb 29 \
+  python3 build/package_skill.py skills/personal-tutor dist/mtg-plugin.zip --max-mb 29 \
       --plugin-manifest plugins/mtg/.claude-plugin/plugin.json --version v1.2.3
 
 Claude limits a skill's *uncompressed* contents to 30 MB, so --max-mb checks

@@ -4,7 +4,7 @@ This repository's own code is under the GNU GPL, version 3 only ([LICENSE](LICEN
 The release downloads also contain or use material from the projects below. The
 same notices ship inside every release download as `NOTICE.md` (in each skill,
 bundle and plugin zip, and in each `mtg-dataset-<lang>.tar.xz`); the source copy
-is [skills/mtg/NOTICE.md](skills/mtg/NOTICE.md).
+is [skills/personal-tutor/NOTICE.md](skills/personal-tutor/NOTICE.md).
 
 ## MTGJSON
 

@@ -1,6 +1,6 @@
 # Personal Tutor for Claude Code
 
-Personal Tutor is a Magic: The Gathering plugin for Claude Code. Its `mtg` skill looks up cards (Oracle
+Personal Tutor is a Magic: The Gathering plugin for Claude Code. Its `personal-tutor` skill looks up cards (Oracle
 text, mana costs, types, format legality, rulings, printings, and sets) from an
 offline database built from [MTGJSON](https://mtgjson.com), answers rules
 questions from the included Comprehensive Rules, and checks decklists against a
@@ -24,10 +24,10 @@ a day. Set `MTG_AUTO_UPDATE=0` to turn the check off, or run
 
 Source, releases, and the claude.ai skill zip: https://github.com/rmayobre/personal-tutor
 
-License: GPL-3.0-only for the code (`skills/mtg/LICENSE`).
+License: GPL-3.0-only for the code (`skills/personal-tutor/LICENSE`).
 
 Credits: card data comes from [MTGJSON](https://mtgjson.com) by Zach Halpern and
-the MTGJSON team (MIT License; the notice is in `skills/mtg/NOTICE.md`), prices,
+the MTGJSON team (MIT License; the notice is in `skills/personal-tutor/NOTICE.md`), prices,
 images and tags from [Scryfall](https://scryfall.com), combos from
 [Commander Spellbook](https://commanderspellbook.com), Commander statistics from
 [EDHREC](https://edhrec.com), draft ratings from [17Lands](https://www.17lands.com),

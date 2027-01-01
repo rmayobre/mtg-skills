@@ -19,7 +19,7 @@ ships the database xz-compressed (`--xz`). The skill's query script unpacks it
 to a temp folder on first use.
 
 Usage:
-  python3 build/build_db.py --out dist/mtg.sqlite --xz skills/mtg/data/mtg.sqlite.xz
+  python3 build/build_db.py --out dist/mtg.sqlite --xz skills/personal-tutor/data/mtg.sqlite.xz
   python3 build/build_db.py --input AllPrintings.json.xz --languages en,ja --out ...
 """
 

@@ -1,6 +1,6 @@
 # Credits and notices
 
-Personal Tutor (the `mtg` skill) would not exist without the people behind these projects. Thank you.
+Personal Tutor would not exist without the people behind these projects. Thank you.
 
 ## This skill's code
 

@@ -33,14 +33,14 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "skills" / "mtg" / "scripts"))
+sys.path.insert(0, str(ROOT / "skills" / "personal-tutor" / "scripts"))
 
 import dataset  # noqa: E402  (names and format shared with the skill at runtime)
 import rules as cr  # noqa: E402
 
 # Credits and MTGJSON's MIT license notice. MIT requires the notice to ship with
 # copies of the data, so every archive carries this file.
-NOTICE = ROOT / "skills" / "mtg" / "NOTICE.md"
+NOTICE = ROOT / "skills" / "personal-tutor" / "NOTICE.md"
 CREDITS = {
     "card_data": "MTGJSON (https://mtgjson.com), by Zach Halpern and the MTGJSON team. "
                  "MIT License, Copyright (c) 2018-Present Zach Halpern. See NOTICE.md.",

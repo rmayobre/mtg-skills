@@ -1,5 +1,5 @@
 ---
-name: mtg
+name: personal-tutor
 description: Look up Magic the Gathering cards (Oracle text, types, mana costs, format legality, rulings, printings, sets), answer rules questions from the included Comprehensive Rules (rule numbers, keywords, glossary, Commander, variants), help build or check decks, import and export decklists (Arena, MTGO, Moxfield, Archidekt), do deck math (draw odds, land counts, colored sources), goldfish decks (solo games), simulate full games (Forge engine) and find a deck's weaknesses, track the user's card collection (import CSVs; what can I build, what am I missing), using offline data, plus optional online lookups for card prices and images, budget swaps, Scryfall function tags (otag:ramp), Commander Spellbook combos, EDHREC Commander recommendations, and 17Lands draft/sealed ratings. Use whenever the user asks about MTG cards, sets, formats, banlists, rules interactions, prices, combos, budget decks, their collection, decklists, mana bases, deckbuilding, deck matchups, what to play with a commander, or drafting/sealed.
 license: GPL-3.0-only for the code (see LICENSE); NOTICE.md has the card data licenses
 compatibility: Needs Python 3.9+ (standard library only) and an agent that can run commands. Works offline when the skill includes its data; otherwise the first run downloads it from GitHub. Prices, combos, recommendations and draft ratings need network access. Full game simulation also needs Java 17+ and a 300 MB download.
@@ -7,7 +7,7 @@ compatibility: Needs Python 3.9+ (standard library only) and an agent that can r
 
 # Personal Tutor: Magic: The Gathering card data
 
-This skill, `mtg`, is part of the Personal Tutor project. It queries a local SQLite database built from [MTGJSON](https://mtgjson.com)
+This skill queries a local SQLite database built from [MTGJSON](https://mtgjson.com)
 plus the Comprehensive Rules, through a CLI at `scripts/mtg.py`. Local queries
 have no rate limits, so prefer them over web searches or card APIs for card
 facts. Use only the Python standard library to run it.
@@ -16,7 +16,7 @@ facts. Use only the Python standard library to run it.
 
 - Paths below are relative to the folder that holds this `SKILL.md`, which is
   usually not your working directory. Run the script by its full path (e.g.
-  `python3 /path/to/mtg/scripts/mtg.py card "Sol Ring"`) and stay in the
+  `python3 /path/to/personal-tutor/scripts/mtg.py card "Sol Ring"`) and stay in the
   user's directory, so their deck and collection files resolve. On Windows use
   `python` or `py` if `python3` is missing.
 - The script writes only outside the skill: card data in `~/.cache/mtg-skill/`

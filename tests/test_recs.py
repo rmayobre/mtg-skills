@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "build"))
-sys.path.insert(0, str(ROOT / "skills" / "mtg" / "scripts"))
+sys.path.insert(0, str(ROOT / "skills" / "personal-tutor" / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import build_db  # noqa: E402

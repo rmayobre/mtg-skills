@@ -17,7 +17,7 @@ It is plain JSON with readable content (not just a hash) so the comparison can
 say what changed in the release notes.
 
 Usage:
-  python3 build/data_fingerprint.py write --db dist/mtg.sqlite --rules skills/mtg/data/rules.txt \
+  python3 build/data_fingerprint.py write --db dist/mtg.sqlite --rules skills/personal-tutor/data/rules.txt \
       --out dist/data-fingerprint.json
   python3 build/data_fingerprint.py compare OLD.json NEW.json   # exit 0 same, 1 changed
 
@@ -35,7 +35,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "skills" / "mtg" / "scripts"))
+sys.path.insert(0, str(ROOT / "skills" / "personal-tutor" / "scripts"))
 
 import rules as cr  # noqa: E402  (same parser the skill uses at runtime)
 

@@ -127,6 +127,11 @@ jobs:
             git checkout --detach "$latest"
             echo "Building data with the code of $latest ($(git rev-parse --short HEAD))"
           fi
+          # The skill's folder (and name) was "mtg" up to v2.2.x. A data refresh of such a
+          # release runs this workflow on that older code, so look for both.
+          dir=skills/personal-tutor
+          [ -d "$dir" ] || dir=skills/mtg
+          echo "SKILL_DIR=$dir" >> "$GITHUB_ENV"
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
       - name: Download MTGJSON and build one database per language
@@ -159,12 +164,12 @@ jobs:
           MTG_DB: dist/en/mtg.sqlite
           MTG_RULES: dist/rules.txt
         run: |
-          python skills/mtg/scripts/mtg.py info
-          python skills/mtg/scripts/mtg.py card "Lightning Bolt"
-          python skills/mtg/scripts/mtg.py search --commander --identity '<=WU' --limit 5
-          python skills/mtg/scripts/mtg.py rules 903.4
-          python skills/mtg/scripts/mtg.py rules commander damage --limit 3
-          python skills/mtg/scripts/mtg.py glossary trample
+          python "$SKILL_DIR/scripts/mtg.py" info
+          python "$SKILL_DIR/scripts/mtg.py" card "Lightning Bolt"
+          python "$SKILL_DIR/scripts/mtg.py" search --commander --identity '<=WU' --limit 5
+          python "$SKILL_DIR/scripts/mtg.py" rules 903.4
+          python "$SKILL_DIR/scripts/mtg.py" rules commander damage --limit 3
+          python "$SKILL_DIR/scripts/mtg.py" glossary trample
 
       - name: Compare with the latest release and pick the version
         # Writes dist/data-fingerprint.json (banlists, sets, rules; from the English
@@ -248,10 +253,10 @@ jobs:
           cp dist/data-fingerprint.json "$out/"
 
           # Skill only and plugin: no data inside; they download it on first use.
-          python build/package_skill.py skills/mtg "$out/mtg-skill.zip" --max-mb 29 | tee -a build-report.txt
+          python build/package_skill.py "$SKILL_DIR" "$out/mtg-skill.zip" --max-mb 29 | tee -a build-report.txt
           # The marketplace in .claude-plugin/marketplace.json downloads
           # releases/latest/download/mtg-plugin.zip; the tag goes into plugin.json.
-          python build/package_skill.py skills/mtg "$out/mtg-plugin.zip" --max-mb 29 \
+          python build/package_skill.py "$SKILL_DIR" "$out/mtg-plugin.zip" --max-mb 29 \
             --plugin-manifest plugins/mtg/.claude-plugin/plugin.json --version "$version" \
             | tee -a build-report.txt
 
@@ -262,7 +267,7 @@ jobs:
               | tee -a build-report.txt
             # Bundle for claude.ai. Over the 29 MB guard it is skipped (with a warning)
             # instead of failing the release; the dataset is still published.
-            if ! python build/package_skill.py skills/mtg "$out/mtg-skill-bundle-$lang.zip" --max-mb 29 \
+            if ! python build/package_skill.py "$SKILL_DIR" "$out/mtg-skill-bundle-$lang.zip" --max-mb 29 \
                 --dataset "$out/mtg-dataset-$lang.tar.xz" 2>&1 | tee -a build-report.txt; then
               if [ "$lang" = "en" ]; then echo "::error::The English bundle must fit"; exit 1; fi
               echo "::warning::mtg-skill-bundle-$lang.zip is over the size limit and was not built"
@@ -286,14 +291,15 @@ jobs:
         if: steps.plan.outputs.skip != 'true'
         run: |
           tmp="$(mktemp -d)"
+          name="$(basename "$SKILL_DIR")"  # the zips hold one folder with the skill's name
           unzip -q dist/release/mtg-skill-bundle-en.zip -d "$tmp/bundle"
-          MTG_CACHE_DIR="$tmp/cache1" python "$tmp/bundle/mtg/scripts/mtg.py" data
-          MTG_CACHE_DIR="$tmp/cache1" python "$tmp/bundle/mtg/scripts/mtg.py" card "Sol Ring"
+          MTG_CACHE_DIR="$tmp/cache1" python "$tmp/bundle/$name/scripts/mtg.py" data
+          MTG_CACHE_DIR="$tmp/cache1" python "$tmp/bundle/$name/scripts/mtg.py" card "Sol Ring"
 
           unzip -q dist/release/mtg-skill.zip -d "$tmp/lean"
-          test ! -e "$tmp/lean/mtg/data" || test -z "$(ls -A "$tmp/lean/mtg/data")"
+          test ! -e "$tmp/lean/$name/data" || test -z "$(ls -A "$tmp/lean/$name/data")"
           MTG_AUTO_UPDATE=1 MTG_CACHE_DIR="$tmp/cache2" MTG_DATASET_URL="file://$PWD/dist/release" \
-            python "$tmp/lean/mtg/scripts/mtg.py" rules 903.4
+            python "$tmp/lean/$name/scripts/mtg.py" rules 903.4
 
       - uses: actions/upload-artifact@v5
         if: steps.plan.outputs.skip != 'true'

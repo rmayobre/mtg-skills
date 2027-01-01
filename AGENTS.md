@@ -6,15 +6,16 @@ Guidance for AI coding agents (Claude Code, Codex, Copilot, etc.) working in thi
 
 Personal Tutor: agent skills for Magic: The Gathering. The repo is
 `rmayobre/personal-tutor` (renamed from `mtg-skills`; never create a new repo with the old
-name, because installed copies still reach this one through GitHub's redirect). The other
-identifiers stay as they are because installs and downloads depend on them: marketplace
-`mtg-skills`, plugin and skill `mtg`, and the `mtg-*` asset names.
+name, because installed copies still reach this one through GitHub's redirect). The skill is
+`personal-tutor` (`mtg` up to v2.2.x). The other identifiers stay as they are because installs,
+saved data and downloads depend on them: marketplace `mtg-skills`, plugin `mtg`, the `mtg-*`
+asset names, `scripts/mtg.py`, the `MTG_*` variables, `~/.mtg-skill` and `~/.cache/mtg-skill`.
 
 Each skill lives in `skills/<name>/` and
 follows the Claude Agent Skill layout:
 
 ```
-skills/mtg/
+skills/personal-tutor/
   SKILL.md          # frontmatter (name, description) + instructions for the model
   scripts/mtg.py    # query CLI the model runs inside its sandbox
   scripts/online.py # optional Scryfall / Commander Spellbook lookups (cached, urllib)
@@ -102,8 +103,8 @@ docs/images/        # README artwork; not part of any release zip, keep files sm
   skipped with a warning; their datasets still publish). Check the job
   summary's sizes before adding columns or languages.
 - If you change the database schema, bump `SCHEMA_VERSION` in `build/build_db.py`
-  **and** `skills/mtg/scripts/dataset.py` (a test checks they match), update
-  `skills/mtg/references/schema.md` and the tests, and release it as a minor
+  **and** `skills/personal-tutor/scripts/dataset.py` (a test checks they match), update
+  `skills/personal-tutor/references/schema.md` and the tests, and release it as a minor
   version. Installed skills with the old schema refuse the new data and tell
   the user to update, so never change the schema in a data-only (patch) release.
 - **Release asset names are an API.** Installed skills download
@@ -121,9 +122,9 @@ updates. The plugin has no card data; it downloads the dataset on first use.
 
 To add another skill that shares the card data, put it in the plugin zip under
 `skills/<name>/` and have it run
-`python3 "${CLAUDE_PLUGIN_ROOT}/skills/mtg/scripts/mtg.py"`; Claude Code fills in
+`python3 "${CLAUDE_PLUGIN_ROOT}/skills/personal-tutor/scripts/mtg.py"`; Claude Code fills in
 `${CLAUDE_PLUGIN_ROOT}` in SKILL.md bodies. Skills uploaded to claude.ai can't
-share files, so keep `skills/mtg/` self-contained.
+share files, so keep `skills/personal-tutor/` self-contained.
 
 ## Other agents
 
@@ -135,7 +136,7 @@ Claude. Keep it that way:
   product only for a step that differs there. Frontmatter uses only spec fields
   (`description` up to 1024 characters, `compatibility` up to 500; a test checks).
 - Don't rely on one agent's tools, variables (`${CLAUDE_...}`) or paths in
-  `skills/mtg/`. The working directory is the user's project, not the skill.
+  `skills/personal-tutor/`. The working directory is the user's project, not the skill.
 - Expect sandboxes. Codex blocks the network and writes outside the project and
   temp folder. Anything that writes must fail with a clear message, and reading
   data saved by an earlier run must still work (`dataset.search_dirs`).
@@ -193,21 +194,21 @@ Releases publish one dataset per code in `SUPPORTED_LANGUAGES` in
 python3 -m unittest discover -s tests
 
 # Build from the fixture for quick manual testing (data/ files win over datasets)
-python3 build/build_db.py --input tests/fixtures/AllPrintings.sample.json --out skills/mtg/data/mtg.sqlite
-python3 skills/mtg/scripts/mtg.py card "Lightning Bolt"
+python3 build/build_db.py --input tests/fixtures/AllPrintings.sample.json --out skills/personal-tutor/data/mtg.sqlite
+python3 skills/personal-tutor/scripts/mtg.py card "Lightning Bolt"
 
 # Build the real database locally (~100 MB download, needs a few GB of RAM)
-python3 build/build_db.py --out skills/mtg/data/mtg.sqlite
+python3 build/build_db.py --out skills/personal-tutor/data/mtg.sqlite
 
 # Add the Comprehensive Rules (finds the current TXT link on magic.wizards.com/en/rules)
-python3 build/fetch_rules.py --out skills/mtg/data/rules.txt
-python3 skills/mtg/scripts/mtg.py rules 903.4
+python3 build/fetch_rules.py --out skills/personal-tutor/data/rules.txt
+python3 skills/personal-tutor/scripts/mtg.py rules 903.4
 
 # Release-style dataset, skill-only zip, and bundle (fails above 29 MB uncompressed)
-python3 build/make_dataset.py --db skills/mtg/data/mtg.sqlite --rules skills/mtg/data/rules.txt \
+python3 build/make_dataset.py --db skills/personal-tutor/data/mtg.sqlite --rules skills/personal-tutor/data/rules.txt \
     --language en --version dev --out-dir dist
-python3 build/package_skill.py skills/mtg dist/mtg-skill.zip --max-mb 29
-python3 build/package_skill.py skills/mtg dist/mtg-skill-bundle-en.zip --max-mb 29 --dataset dist/mtg-dataset-en.tar.xz
+python3 build/package_skill.py skills/personal-tutor dist/mtg-skill.zip --max-mb 29
+python3 build/package_skill.py skills/personal-tutor dist/mtg-skill-bundle-en.zip --max-mb 29 --dataset dist/mtg-dataset-en.tar.xz
 ```
 
 ## Releasing

@@ -25,9 +25,9 @@ download on first use, so most of it works offline.
 [Updating](#updating) · [Troubleshooting](#troubleshooting) ·
 [How it works](#how-it-works) · [Development](#development) · [Credits](#credits)
 
-> Personal Tutor is the project's name. The skill and plugin are called `mtg`, so that is the name
-> you'll see in your agent. The Claude Code marketplace is still called `mtg-skills`, which was the
-> repository's old name.
+> Your agent lists the skill as `personal-tutor`. Up to version 2.2 it was called `mtg`; if you have
+> that one, see [Updating](#updating). The Claude Code plugin (`mtg`), its marketplace (`mtg-skills`)
+> and the download file names keep their old names, so existing installs still get updates.
 > This page says "Claude" in most places; the rest works the same in other agents.
 
 ## Install
@@ -49,7 +49,7 @@ Skills work on Free, Pro, Max, Team and Enterprise plans.
    (some versions call it **Create and edit files**). The skill runs a small Python script, so it needs this.
 3. Open [**Customize > Skills**](https://claude.ai/customize/skills), click **+**, then
    **Create skill > Upload a skill**, and choose the zip.
-4. Check that the `mtg` skill is switched on.
+4. Check that the `personal-tutor` skill is switched on.
 
 On Team and Enterprise plans, an owner may need to allow code execution and skills for the
 organization first. Claude's help center has more on
@@ -64,7 +64,7 @@ You need `python3` (3.9 or newer) and nothing else. In a Claude Code session, ru
 /plugin install mtg@mtg-skills
 ```
 
-If Claude Code says a reload is needed, run `/reload-plugins`. The skill is listed as `mtg:mtg`.
+If Claude Code says a reload is needed, run `/reload-plugins`. The skill is listed as `mtg:personal-tutor`.
 The first question downloads the card data (about 11 MB), so be online for that one.
 
 If you have no GitHub SSH key and adding the marketplace fails, set
@@ -81,7 +81,7 @@ unzip mtg-skill-bundle-en.zip -d ~/.claude/skills/   # every project
 unzip mtg-skill-bundle-en.zip -d .claude/skills/     # one project
 ```
 
-You should end up with `~/.claude/skills/mtg/SKILL.md` (or `.claude/skills/mtg/SKILL.md`).
+You should end up with `~/.claude/skills/personal-tutor/SKILL.md` (or `.claude/skills/personal-tutor/SKILL.md`).
 Restart Claude Code to pick it up.
 
 </details>
@@ -100,8 +100,8 @@ mkdir -p ~/.agents/skills
 unzip mtg-skill-bundle-en.zip -d ~/.agents/skills
 ```
 
-You should end up with `~/.agents/skills/mtg/SKILL.md`. Restart the agent, then ask a question. To
-call the skill by name, type `$mtg` in Codex or `/mtg` in Cursor and Copilot.
+You should end up with `~/.agents/skills/personal-tutor/SKILL.md`. Restart the agent, then ask a question. To
+call the skill by name, type `$personal-tutor` in Codex or `/personal-tutor` in Cursor and Copilot.
 
 <details>
 <summary>Install with a command instead</summary>
@@ -110,10 +110,10 @@ These install the skill without card data, so the first question downloads it (a
 
 ```bash
 # Gemini CLI
-gemini skills install https://github.com/rmayobre/personal-tutor --path skills/mtg
+gemini skills install https://github.com/rmayobre/personal-tutor --path skills/personal-tutor
 
 # Codex, Cursor, Copilot, Gemini CLI and many others, using the "skills" tool (needs Node.js)
-npx skills add rmayobre/personal-tutor --skill mtg -g
+npx skills add rmayobre/personal-tutor --skill personal-tutor -g
 ```
 
 </details>
@@ -136,7 +136,7 @@ Start a new chat and ask:
 
 Claude should run the skill's script and answer from the card data. The first answer can take a few
 seconds longer while the data unpacks. If Claude answers without using the skill, name it:
-*"Use the mtg skill to..."*.
+*"Use the personal-tutor skill to..."*.
 
 Then try something bigger:
 
@@ -260,18 +260,23 @@ say *"update the card data"*. In the Claude app without network access, download
 
 **The skill itself** changes less often:
 
-- **Claude app:** delete the old `mtg` skill under **Customize > Skills**, then upload the
+- **Claude app:** delete the old skill (`personal-tutor`, or `mtg` up to version 2.2) under
+  **Customize > Skills**, then upload the
   [newest zip](../../releases/latest/download/mtg-skill-bundle-en.zip).
 - **Claude Code:** run `/plugin`, open the **Marketplaces** tab, select `mtg-skills` and choose
   **Update marketplace**. You can turn on auto-update in the same menu; it is off by default.
-- **Other agents:** delete the old `mtg` folder and unzip the newest zip in its place, or run your
-  install command again.
+- **Other agents:** delete the old `personal-tutor` (or `mtg`) folder and unzip the newest zip in its
+  place, or run your install command again.
+
+If you are moving from `mtg`, don't skip deleting it: the new name means it isn't replaced, and with
+both installed your agent may pick the old one. Your card collection and downloaded card data are
+stored outside the skill, so they carry over.
 
 ## Troubleshooting
 
 | Problem | Try this |
 |---------|----------|
-| Claude answers from memory | Check that the `mtg` skill and code execution are both on, start a new chat, and say "use the mtg skill". |
+| Claude answers from memory | Check that the `personal-tutor` skill and code execution are both on, start a new chat, and say "use the personal-tutor skill". |
 | "No card data found" | The skill has no data and no network. Use `mtg-skill-bundle-en.zip`, which includes the data, or allow the GitHub domains above. |
 | Forge or Java is missing | Full games need both. See [Play decks against each other](#play-decks-against-each-other). |
 | "Online lookup failed" | Allow the domain for that feature in the table above. |
@@ -282,7 +287,7 @@ Something else? [Open an issue](https://github.com/rmayobre/personal-tutor/issue
 
 ## How it works
 
-The agent reads the instructions in [`skills/mtg/SKILL.md`](skills/mtg/SKILL.md) and runs a Python script
+The agent reads the instructions in [`skills/personal-tutor/SKILL.md`](skills/personal-tutor/SKILL.md) and runs a Python script
 that queries a local database built from [MTGJSON](https://mtgjson.com). Because the data is a local
 file, card lookups never hit an API rate limit.
 
@@ -358,15 +363,15 @@ Requires Python 3.9+ and nothing else.
 
 ```bash
 # Database and rules for local testing; mtg.py reads data/ directly
-python3 build/build_db.py --out skills/mtg/data/mtg.sqlite              # English only (default)
-python3 build/build_db.py --languages en,de --out skills/mtg/data/mtg.sqlite
-python3 build/fetch_rules.py --out skills/mtg/data/rules.txt
+python3 build/build_db.py --out skills/personal-tutor/data/mtg.sqlite              # English only (default)
+python3 build/build_db.py --languages en,de --out skills/personal-tutor/data/mtg.sqlite
+python3 build/fetch_rules.py --out skills/personal-tutor/data/rules.txt
 
 # Release-style files
-python3 build/make_dataset.py --db skills/mtg/data/mtg.sqlite --rules skills/mtg/data/rules.txt \
+python3 build/make_dataset.py --db skills/personal-tutor/data/mtg.sqlite --rules skills/personal-tutor/data/rules.txt \
     --language en --version dev --out-dir dist
-python3 build/package_skill.py skills/mtg dist/mtg-skill.zip --max-mb 29
-python3 build/package_skill.py skills/mtg dist/mtg-skill-bundle-en.zip --max-mb 29 \
+python3 build/package_skill.py skills/personal-tutor dist/mtg-skill.zip --max-mb 29
+python3 build/package_skill.py skills/personal-tutor dist/mtg-skill-bundle-en.zip --max-mb 29 \
     --dataset dist/mtg-dataset-en.tar.xz
 ```
 
@@ -380,8 +385,8 @@ The file name changes with each rules update, so `build/fetch_rules.py` reads th
 page for the current TXT link, cleans up its encoding, and writes `rules.txt`:
 
 ```bash
-python3 build/fetch_rules.py --url "https://media.wizards.com/.../MagicCompRules 20261106.txt" --out skills/mtg/data/rules.txt
-python3 build/fetch_rules.py --input "MagicCompRules 20261106.txt" --out skills/mtg/data/rules.txt  # already downloaded
+python3 build/fetch_rules.py --url "https://media.wizards.com/.../MagicCompRules 20261106.txt" --out skills/personal-tutor/data/rules.txt
+python3 build/fetch_rules.py --input "MagicCompRules 20261106.txt" --out skills/personal-tutor/data/rules.txt  # already downloaded
 ```
 
 If the rules link can't be found during a release, run the workflow manually and set `rules_url`.
@@ -395,7 +400,7 @@ This project stands on the work of others. Thank you to:
   data: Oracle text, legalities, rulings, printings, and sets. MTGJSON data is
   MIT licensed (Copyright © 2018 – Present, Zach Halpern); its license notice
   ships in every skill zip and dataset as
-  [`NOTICE.md`](skills/mtg/NOTICE.md). If MTGJSON helps you too, consider
+  [`NOTICE.md`](skills/personal-tutor/NOTICE.md). If MTGJSON helps you too, consider
   supporting it through the links on their site.
 - **[Scryfall](https://scryfall.com)** and its community taggers, for the
   [API](https://scryfall.com/docs/api) behind prices, images, and function tags.
